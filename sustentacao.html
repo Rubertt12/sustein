@@ -2793,6 +2793,7 @@
         });
         const title = document.querySelector('.sustein-appbar-current');
         if (title) title.textContent = config.siteTitle || SUSTEIN_CUSTOM_DEFAULTS.siteTitle;
+        document.title = (config.siteTitle || SUSTEIN_CUSTOM_DEFAULTS.siteTitle) + ' — Sustein';
         const mainHeading = document.getElementById('sustein-main-heading');
         if (mainHeading) mainHeading.textContent = config.mainHeading || SUSTEIN_CUSTOM_DEFAULTS.mainHeading;
         const titleInput = document.getElementById('customSiteTitle');
@@ -2877,6 +2878,11 @@
 
     function setCustomizationMenuVisible(id, visible) {
         const config = getSusteinCustomization();
+        if (id === 'menu-configuracoes' && !visible) {
+            showToast('O menu Configurações precisa permanecer visível para você acessar a personalização.', 'warning');
+            renderCustomizationMenuEditor();
+            return;
+        }
         const item = config.menu.find(entry => entry.id === id);
         if (item) item.visible = Boolean(visible);
         if (config.menu.every(entry => entry.visible === false)) {
@@ -2903,8 +2909,10 @@
             'Isso restaurará nomes, ordem, visibilidade e aparência para o padrão. Deseja continuar?',
             () => {
                 localStorage.removeItem('susteinCustomization');
-                localStorage.removeItem('accentColor');
+                ['accentColor', 'systemTextColorMode', 'systemTextColor', 'buttonTextColorMode', 'buttonTextColor'].forEach(key => localStorage.removeItem(key));
                 applyAccentColor(DEFAULT_ACCENT_COLOR, { persist: false, syncInputs: true });
+                applySystemTextColor(null, { persist: false, syncInputs: true });
+                updateButtonTextColorUI();
                 applySusteinCustomization();
                 showToast('Personalização restaurada para o padrão.', 'success');
             },
