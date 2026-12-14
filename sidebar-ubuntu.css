@@ -212,3 +212,90 @@
 @media (max-width: 768px) {
   #ubuntu-sidebar-toggle { display: none !important; }
 }
+
+
+/* Personalização global — tokens controlados pelo painel do Sustein */
+:root, body { font-family: var(--sustein-font-family, 'Segoe UI', system-ui, sans-serif); }
+.sidebar.dock-left { background: var(--ubuntu-sidebar-bg, #182b35) !important; }
+.sidebar.dock-left .menu-item > button { font-family: var(--sustein-font-family, 'Segoe UI', system-ui, sans-serif) !important; }
+@media (min-width: 769px) {
+  .sidebar.dock-left:hover {
+    width: var(--ubuntu-sidebar-expanded) !important;
+    box-shadow: 12px 0 38px rgba(15, 35, 43, .18) !important;
+  }
+  .sidebar.dock-left:hover .menu-item > button { justify-content: flex-start !important; padding: 0 15px !important; }
+  .sidebar.dock-left:hover .menu-item > button span:not(.icon) { opacity: 1 !important; width: auto !important; }
+  .sidebar.dock-left:hover .menu-item > button .icon { flex-basis: 24px !important; width: 24px !important; }
+  .sidebar.dock-left:not(:hover) .menu-item > button:hover::after { content: attr(aria-label) !important; }
+  .sidebar.dock-left .menu-item:nth-child(n) > button { --nav-label: none; }
+  .main-content, .main-content.dock-left, .main-content.dock-left.sidebar-open, .sidebar.dock-left + .main-content {
+    width: calc(100% - var(--ubuntu-sidebar-collapsed)) !important;
+    margin-left: var(--ubuntu-sidebar-collapsed) !important;
+  }
+}
+#ubuntu-sidebar-toggle { display: none !important; }
+
+/* Controles da personalização completa */
+.sustein-customizer { display: grid; gap: 18px; }
+.customizer-group {
+  padding: 18px; border: 1px solid var(--border-color);
+  border-radius: var(--radius-lg, 16px); background: var(--card-bg);
+}
+.customizer-group h4 {
+  display: flex; align-items: center; gap: 9px; margin: 0 0 14px;
+  color: var(--text-primary); font-size: 15px;
+}
+.customizer-group h4 .material-symbols-rounded { color: var(--ms-blue); }
+.customizer-grid {
+  display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+  gap: 14px; margin-top: 14px;
+}
+.customizer-grid > label {
+  display: grid; gap: 7px; color: var(--text-secondary);
+  font-size: 13px; font-weight: 650;
+}
+.customizer-grid input[type="text"], .customizer-grid select, .custom-menu-row > input {
+  width: 100%; min-width: 0; min-height: 40px; padding: 8px 11px;
+  color: var(--text-primary); background: var(--input-bg, var(--bg-main));
+  border: 1px solid var(--border-color); border-radius: var(--radius-md, 10px);
+}
+.customizer-grid input[type="color"] {
+  width: 100%; height: 42px; padding: 4px; border: 1px solid var(--border-color);
+  border-radius: var(--radius-md, 10px); background: var(--card-bg); cursor: pointer;
+}
+.custom-menu-editor { display: grid; gap: 9px; margin-top: 14px; }
+.custom-menu-row {
+  display: grid; grid-template-columns: minmax(130px, 1fr) auto auto;
+  align-items: center; gap: 10px; padding: 9px;
+  border: 1px solid var(--border-color); border-radius: var(--radius-md, 10px);
+  background: var(--bg-main);
+}
+.custom-menu-visible {
+  display: inline-flex; align-items: center; gap: 6px;
+  color: var(--text-secondary); font-size: 12px; white-space: nowrap;
+}
+.custom-menu-order { display: flex; gap: 5px; }
+.custom-menu-order button { min-width: 34px; padding: 5px !important; }
+.custom-menu-order button:disabled { opacity: .35; cursor: not-allowed; }
+.customizer-actions {
+  display: flex; flex-wrap: wrap; align-items: center;
+  justify-content: space-between; gap: 12px;
+}
+body[data-density="compact"] .main-content { padding: 20px !important; }
+body[data-density="compact"] .ms-panel,
+body[data-density="compact"] .card,
+body[data-density="compact"] .settings-group-item { gap: 10px !important; }
+body[data-density="compact"] .kpi-card,
+body[data-density="compact"] .settings-group-item { padding: 12px !important; }
+body[data-density="spacious"] .main-content { padding: 42px 40px !important; }
+body[data-density="spacious"] .kpi-card,
+body[data-density="spacious"] .settings-group-item { padding: 24px !important; }
+body[data-density="compact"] .ms-btn,
+body[data-density="compact"] input,
+body[data-density="compact"] select { min-height: 34px; }
+@media (max-width: 600px) {
+  .custom-menu-row { grid-template-columns: minmax(0, 1fr) auto; }
+  .custom-menu-visible { grid-column: 1; }
+  .custom-menu-order { grid-column: 2; grid-row: 1 / span 2; }
+  .customizer-actions { align-items: stretch; }
+}
