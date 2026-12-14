@@ -167,7 +167,7 @@
 </div>
 
     <div class="welcome-banner">
-        <h2>Controle de Inventário e Trocas</h2>
+        <h2 id="sustein-main-heading">Controle de Inventário e Trocas</h2>
         <p>Sistema para consulta, registro de trocas e agendamentos de ativos.</p>
     </div>
 
@@ -690,6 +690,9 @@
                     <div class="customizer-grid">
                         <label>Nome exibido no topo
                             <input id="customSiteTitle" type="text" maxlength="48" placeholder="Central de inventário" onchange="updateSusteinCustomization()">
+                        </label>
+                        <label>Título principal da tela inicial
+                            <input id="customMainHeading" type="text" maxlength="64" placeholder="Controle de Inventário e Trocas" onchange="updateSusteinCustomization()">
                         </label>
                         <label>Fonte do sistema
                             <select id="customFontFamily" onchange="updateSusteinCustomization()">
@@ -2706,6 +2709,7 @@
     // --- PERSONALIZAÇÃO GLOBAL DO SUSTEIN ---
     const SUSTEIN_CUSTOM_DEFAULTS = {
         siteTitle: 'Central de inventário',
+        mainHeading: 'Controle de Inventário e Trocas',
         fontFamily: 'system',
         density: 'comfortable',
         radius: '14',
@@ -2789,7 +2793,11 @@
         });
         const title = document.querySelector('.sustein-appbar-current');
         if (title) title.textContent = config.siteTitle || SUSTEIN_CUSTOM_DEFAULTS.siteTitle;
+        const mainHeading = document.getElementById('sustein-main-heading');
+        if (mainHeading) mainHeading.textContent = config.mainHeading || SUSTEIN_CUSTOM_DEFAULTS.mainHeading;
         const titleInput = document.getElementById('customSiteTitle');
+        const mainHeadingInput = document.getElementById('customMainHeading');
+        if (mainHeadingInput) mainHeadingInput.value = config.mainHeading || SUSTEIN_CUSTOM_DEFAULTS.mainHeading;
         const fontInput = document.getElementById('customFontFamily');
         const densityInput = document.getElementById('customDensity');
         const radiusInput = document.getElementById('customRadius');
@@ -2812,6 +2820,7 @@
         const config = getSusteinCustomization();
         const value = id => document.getElementById(id)?.value;
         config.siteTitle = (value('customSiteTitle') || SUSTEIN_CUSTOM_DEFAULTS.siteTitle).trim().slice(0, 48);
+        config.mainHeading = (value('customMainHeading') || SUSTEIN_CUSTOM_DEFAULTS.mainHeading).trim().slice(0, 64);
         config.fontFamily = value('customFontFamily') || 'system';
         config.density = value('customDensity') || 'comfortable';
         config.radius = ['8', '14', '20', '26'].includes(value('customRadius')) ? value('customRadius') : '14';
