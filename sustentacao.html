@@ -1579,8 +1579,8 @@
             const hex = normalizeHexColor(color) || normalizeHexColor(localStorage.getItem('systemTextColor')) || fallback;
             const rgb = hexToRgb(hex);
             themeTargets.forEach(target => {
-                target.style.setProperty('--text-primary', hex);
-                target.style.setProperty('--text-secondary', `rgba(${rgb.r}, ${rgb.g}, ${rgb.b}, 0.68)`);
+                target.style.setProperty('--text-primary', hex, 'important');
+                target.style.setProperty('--text-secondary', `rgba(${rgb.r}, ${rgb.g}, ${rgb.b}, 0.68)`, 'important');
             });
             if (persist) localStorage.setItem('systemTextColor', hex);
             if (syncInputs) {
@@ -2779,12 +2779,14 @@
             nunito: 'Nunito, system-ui, sans-serif'
         };
         [root, body].forEach(target => {
-            target.style.setProperty('--bg-main', config.background);
-            target.style.setProperty('--card-bg', config.surface);
-            target.style.setProperty('--radius-lg', (Number(config.radius) + 2) + 'px');
-            target.style.setProperty('--radius-md', config.radius + 'px');
-            target.style.setProperty('--sustein-font-family', fontMap[config.fontFamily] || fontMap.system);
-            target.style.setProperty('--ubuntu-sidebar-bg', config.sidebar);
+            // As variáveis do tema recebem prioridade para vencer os overrides
+            // !important do tema escuro e manter as escolhas do usuário nos dois modos.
+            target.style.setProperty('--bg-main', config.background, 'important');
+            target.style.setProperty('--card-bg', config.surface, 'important');
+            target.style.setProperty('--radius-lg', (Number(config.radius) + 2) + 'px', 'important');
+            target.style.setProperty('--radius-md', config.radius + 'px', 'important');
+            target.style.setProperty('--sustein-font-family', fontMap[config.fontFamily] || fontMap.system, 'important');
+            target.style.setProperty('--ubuntu-sidebar-bg', config.sidebar, 'important');
         });
         body.dataset.density = config.density;
         document.querySelectorAll('.sidebar .menu-item').forEach(item => {
