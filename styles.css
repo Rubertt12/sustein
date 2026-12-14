@@ -4572,3 +4572,66 @@ body.dark-mode .dashboard-collapse-bar {
     border: 1px solid rgba(100, 116, 139, .25);
     border-radius: 7px;
 }
+
+
+/* SUSTEIN — correção unificada dos temas claro e escuro. */
+:root {
+  color-scheme: light;
+  --s3-bg: var(--bg-main);
+  --s3-surface: var(--card-bg);
+  --s3-ink: var(--text-primary);
+  --s3-muted: var(--text-secondary);
+  --s3-line: var(--border-color);
+}
+body.dark-mode {
+  color-scheme: dark;
+  --s3-bg: var(--bg-main);
+  --s3-surface: var(--card-bg);
+  --s3-ink: var(--text-primary);
+  --s3-muted: var(--text-secondary);
+  --s3-line: var(--border-color);
+}
+html, body { background-color:var(--bg-main) !important; color:var(--text-primary) !important; }
+body { background-image:none !important; }
+.main-content,.ms-panel,.settings-sub-view,#settings-main-menu { color:var(--text-primary) !important; }
+.sustein-appbar { color:var(--text-secondary) !important; border-color:var(--border-color) !important; }
+.sustein-appbar-kicker,.sustein-appbar-meta,.sustein-appbar-divider,.dashboard-collapse-title span { color:var(--text-secondary) !important; }
+.sustein-appbar-current,.dashboard-collapse-title strong,.settings-header h3,.settings-item-title,.main-content h1,.main-content h2,.main-content h3,.main-content h4,#sustein-main-heading { color:var(--text-primary) !important; }
+.sidebar,.sidebar.dock-left,.sidebar.dock-left.mode-icons-floating { background:var(--ubuntu-sidebar-bg,#172b35) !important; }
+.welcome-banner { background:var(--ms-blue) !important; color:#fff !important; border-color:transparent !important; }
+.welcome-banner h2,.welcome-banner p,.welcome-banner:after { color:var(--button-text-color,#fff) !important; }
+.kpi-card,.card,.settings-group-item,.dashboard-collapse-bar,.login-card,.modal-content,.custom-color-preset,.settings-section-content,.customizer-group {
+  background-color:var(--card-bg) !important; color:var(--text-primary) !important; border-color:var(--border-color) !important;
+}
+.kpi-title,.kpi-sub,.card-description,.text-secondary,.settings-description,.settings-group-item p,.customizer-group p,.custom-color-preset small { color:var(--text-secondary) !important; }
+.kpi-value,.card-title,.card h3,.card h4,.settings-group-item .settings-item-title { color:var(--text-primary) !important; }
+.search-box input,.grid-inputs input,.input-group input,.input-group select,.input-group textarea,
+.modal-content input,.modal-content select,.modal-content textarea,
+.settings-section-content input:not([type="checkbox"]):not([type="radio"]):not([type="color"]),
+.settings-section-content select,.settings-section-content textarea,
+.customizer-group input:not([type="checkbox"]):not([type="radio"]):not([type="color"]),
+.customizer-group select,.customizer-group textarea {
+  background:var(--input-bg,var(--card-bg)) !important; color:var(--text-primary) !important; border-color:var(--border-color) !important;
+}
+input::placeholder,textarea::placeholder { color:var(--text-secondary) !important; opacity:.8; }
+table,.table,.table-container { color:var(--text-primary) !important; }
+thead th { background:var(--ms-blue-light) !important; color:var(--text-primary) !important; border-color:var(--border-color) !important; }
+tbody td,tbody tr,tbody th { color:var(--text-primary) !important; border-color:var(--border-color) !important; }
+tbody tr:hover { background:var(--item-hover) !important; }
+.ms-btn-secondary,button.ms-btn-secondary { background:var(--card-bg) !important; color:var(--text-primary) !important; border-color:var(--border-color) !important; }
+body.dark-mode .kpi-card,body.dark-mode .card,body.dark-mode .settings-group-item,body.dark-mode .dashboard-collapse-bar,
+body.dark-mode .login-card,body.dark-mode .modal-content,body.dark-mode .settings-section-content,body.dark-mode .customizer-group {
+  background-color:var(--card-bg) !important; color:var(--text-primary) !important; border-color:var(--border-color) !important;
+}
+body.dark-mode .search-box input,body.dark-mode .grid-inputs input,body.dark-mode .input-group input,body.dark-mode .input-group select,
+body.dark-mode .modal-content input,body.dark-mode .modal-content select,
+body.dark-mode .settings-section-content input:not([type="checkbox"]):not([type="radio"]):not([type="color"]),
+body.dark-mode .settings-section-content select,
+body.dark-mode .customizer-group input:not([type="checkbox"]):not([type="radio"]):not([type="color"]),
+body.dark-mode .customizer-group select {
+  background:var(--input-bg,var(--card-bg)) !important; color:var(--text-primary) !important; border-color:var(--border-color) !important;
+}
+body.dark-mode thead th { background:var(--ms-blue-light) !important; color:var(--text-primary) !important; }
+body.dark-mode tbody td,body.dark-mode tbody tr { color:var(--text-primary) !important; border-color:var(--border-color) !important; }
+body.dark-mode tbody tr:hover { background:var(--item-hover) !important; }
+body.dark-mode .ms-btn-secondary,body.dark-mode button.ms-btn-secondary { background:var(--card-bg) !important; color:var(--text-primary) !important; border-color:var(--border-color) !important; }
