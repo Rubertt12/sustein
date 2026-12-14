@@ -1,0 +1,214 @@
+/* SUSTEIN — sidebar inspirado no Ubuntu/GNOME */
+:root {
+  --ubuntu-sidebar-collapsed: 76px;
+  --ubuntu-sidebar-expanded: 244px;
+  --ubuntu-sidebar-bg: #182b35;
+  --ubuntu-sidebar-muted: #a8bac0;
+  --ubuntu-sidebar-accent: #d0f36b;
+}
+@media (min-width: 769px) {
+  .sidebar.dock-left {
+    position: fixed !important;
+    inset: 0 auto 0 0 !important;
+    width: var(--ubuntu-sidebar-collapsed) !important;
+    height: 100vh !important;
+    min-height: 100vh !important;
+    padding: 18px 10px 16px !important;
+    display: flex !important;
+    flex-direction: column !important;
+    align-items: stretch !important;
+    overflow: visible !important;
+    transform: none !important;
+    border: 0 !important;
+    border-radius: 0 18px 18px 0 !important;
+    background: linear-gradient(180deg, #1b303a 0%, #142630 100%) !important;
+    box-shadow: 8px 0 30px rgba(15, 35, 43, .12) !important;
+    z-index: 1200 !important;
+    transition: width .24s cubic-bezier(.2,.8,.2,1), box-shadow .24s ease !important;
+  }
+  .sidebar.dock-left.ubuntu-expanded {
+    width: var(--ubuntu-sidebar-expanded) !important;
+    box-shadow: 12px 0 38px rgba(15, 35, 43, .18) !important;
+  }
+  .sidebar.dock-left::before {
+    content: "S";
+    display: grid !important;
+    place-items: center !important;
+    flex: 0 0 48px !important;
+    width: 48px !important;
+    height: 48px !important;
+    margin: 2px auto 24px !important;
+    border-radius: 15px !important;
+    color: #1a2b32 !important;
+    background: var(--ubuntu-sidebar-accent) !important;
+    font-size: 24px !important;
+    font-weight: 950 !important;
+    letter-spacing: -.08em !important;
+    box-shadow: 0 5px 16px rgba(208,243,107,.18) !important;
+  }
+  .sidebar.dock-left.ubuntu-expanded::before {
+    content: "SUSTEIN";
+    display: flex !important;
+    justify-content: flex-start !important;
+    padding-left: 17px !important;
+    width: auto !important;
+    margin: 2px 5px 24px !important;
+    color: #f5f8f4 !important;
+    background: transparent !important;
+    border-radius: 0 !important;
+    box-shadow: none !important;
+    font-size: 17px !important;
+    letter-spacing: .16em !important;
+  }
+  .sidebar.dock-left .sidebar-menu {
+    display: flex !important;
+    flex: 1 1 auto !important;
+    flex-direction: column !important;
+    align-items: stretch !important;
+    gap: 9px !important;
+    width: 100% !important;
+    min-height: 0 !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    overflow: visible !important;
+    list-style: none !important;
+  }
+  .sidebar.dock-left .menu-item {
+    display: block !important;
+    width: 100% !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    overflow: visible !important;
+  }
+  .sidebar.dock-left .menu-item > button {
+    position: relative !important;
+    display: flex !important;
+    align-items: center !important;
+    justify-content: flex-start !important;
+    gap: 15px !important;
+    width: 100% !important;
+    min-width: 0 !important;
+    height: 52px !important;
+    min-height: 52px !important;
+    padding: 0 15px !important;
+    overflow: hidden !important;
+    border: 0 !important;
+    border-radius: 14px !important;
+    color: var(--ubuntu-sidebar-muted) !important;
+    background: transparent !important;
+    box-shadow: none !important;
+    white-space: nowrap !important;
+    cursor: pointer !important;
+    transition: background .18s ease, color .18s ease, transform .18s ease !important;
+  }
+  .sidebar.dock-left .menu-item > button .icon {
+    display: inline-flex !important;
+    flex: 0 0 24px !important;
+    width: 24px !important;
+    justify-content: center !important;
+    font-size: 23px !important;
+    color: #91a8ad !important;
+  }
+  .sidebar.dock-left .menu-item > button span:not(.icon) {
+    display: inline-block !important;
+    opacity: 0 !important;
+    width: 0 !important;
+    overflow: hidden !important;
+    font-size: 13px !important;
+    font-weight: 650 !important;
+    transition: opacity .16s ease !important;
+  }
+  .sidebar.dock-left.ubuntu-expanded .menu-item > button span:not(.icon) {
+    opacity: 1 !important;
+    width: auto !important;
+  }
+  .sidebar.dock-left .menu-item > button:hover {
+    color: #fff !important;
+    background: rgba(255,255,255,.075) !important;
+    transform: translateY(-1px) !important;
+  }
+  .sidebar.dock-left .menu-item.active > button {
+    color: #f8fbf5 !important;
+    background: rgba(208,243,107,.13) !important;
+    box-shadow: inset 3px 0 var(--ubuntu-sidebar-accent) !important;
+  }
+  .sidebar.dock-left .menu-item.active > button .icon {
+    color: var(--ubuntu-sidebar-accent) !important;
+  }
+  .sidebar.dock-left:not(.ubuntu-expanded) .menu-item > button {
+    justify-content: center !important;
+    padding: 0 !important;
+  }
+  .sidebar.dock-left:not(.ubuntu-expanded) .menu-item > button .icon {
+    flex-basis: 28px !important;
+    width: 28px !important;
+  }
+  .sidebar.dock-left .panel-preview,
+  .sidebar.dock-left #sidebar-pull-tab { display: none !important; }
+  #ubuntu-sidebar-toggle {
+    display: flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+    width: 48px !important;
+    height: 48px !important;
+    min-height: 48px !important;
+    flex: 0 0 48px !important;
+    margin: 14px auto 0 !important;
+    padding: 0 !important;
+    border: 1px solid rgba(255,255,255,.12) !important;
+    border-radius: 15px !important;
+    color: #dce8e2 !important;
+    background: rgba(255,255,255,.055) !important;
+    box-shadow: none !important;
+    cursor: pointer !important;
+  }
+  #ubuntu-sidebar-toggle:hover {
+    color: var(--ubuntu-sidebar-accent) !important;
+    background: rgba(255,255,255,.11) !important;
+  }
+  #ubuntu-sidebar-toggle .material-symbols-rounded { font-size: 22px !important; }
+  .main-content,
+  .main-content.dock-left,
+  .main-content.dock-left.sidebar-open,
+  .sidebar.dock-left + .main-content {
+    width: calc(100% - var(--ubuntu-sidebar-collapsed)) !important;
+    max-width: none !important;
+    margin-left: var(--ubuntu-sidebar-collapsed) !important;
+    margin-right: 0 !important;
+    transition: width .24s cubic-bezier(.2,.8,.2,1), margin-left .24s cubic-bezier(.2,.8,.2,1) !important;
+  }
+  body.ubuntu-sidebar-expanded .main-content,
+  body.ubuntu-sidebar-expanded .main-content.dock-left,
+  body.ubuntu-sidebar-expanded .main-content.dock-left.sidebar-open {
+    width: calc(100% - var(--ubuntu-sidebar-expanded)) !important;
+    margin-left: var(--ubuntu-sidebar-expanded) !important;
+  }
+  .sidebar.dock-left .menu-item > button[title] { position: relative; }
+  .sidebar.dock-left:not(.ubuntu-expanded) .menu-item > button:hover::after {
+    content: attr(aria-label);
+    position: absolute;
+    left: calc(100% + 13px);
+    top: 50%;
+    transform: translateY(-50%);
+    z-index: 3000;
+    padding: 8px 11px;
+    border: 1px solid rgba(255,255,255,.1);
+    border-radius: 9px;
+    color: #f5f8f4;
+    background: #203943;
+    box-shadow: 0 8px 22px rgba(0,0,0,.2);
+    font-size: 12px;
+    font-weight: 650;
+    white-space: nowrap;
+    pointer-events: none;
+  }
+  .sidebar.dock-left .menu-item:nth-child(1) > button { --nav-label: "Dashboard"; }
+  .sidebar.dock-left .menu-item:nth-child(2) > button { --nav-label: "Troca Desktop"; }
+  .sidebar.dock-left .menu-item:nth-child(3) > button { --nav-label: "Trocar Monitor"; }
+  .sidebar.dock-left .menu-item:nth-child(4) > button { --nav-label: "Relatórios"; }
+  .sidebar.dock-left .menu-item:nth-child(5) > button { --nav-label: "Configurações"; }
+  .sidebar.dock-left:not(.ubuntu-expanded) .menu-item > button:hover::after { content: var(--nav-label); }
+}
+@media (max-width: 768px) {
+  #ubuntu-sidebar-toggle { display: none !important; }
+}
