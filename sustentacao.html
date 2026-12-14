@@ -13,7 +13,7 @@
 <link rel="icon" type="image/x-icon" href="/img/favicon_inventario.ico">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Material+Symbols+Rounded:opsz,wght,FILL,GRAD@20..48,100..700,0..1,-50..200" />
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Nunito:wght@400;600;700&family=Roboto:wght@400;500;700&display=swap" />
-<link rel="stylesheet" href="styles.css?v=20261214-light-dark-fix-1">
+<link rel="stylesheet" href="styles.css?v=20261214-contrast-sync-1">
 <link rel="stylesheet" href="sidebar-ubuntu.css?v=2">
 
 </head>
@@ -2789,11 +2789,29 @@
             arial: 'Arial, sans-serif',
             nunito: 'Nunito, system-ui, sans-serif'
         };
+
+        // Mantém o contraste do conteúdo sincronizado com a superfície escolhida.
+        // O modo escuro não deve deixar texto branco sobre campos/cartões claros.
+        const surfaceRgb = hexToRgb(normalizeHexColor(config.surface) || '#ffffff');
+        const channel = value => {
+            const normalized = value / 255;
+            return normalized <= 0.04045 ? normalized / 12.92 : Math.pow((normalized + 0.055) / 1.055, 2.4);
+        };
+        const surfaceLuminance = 0.2126 * channel(surfaceRgb.r) + 0.7152 * channel(surfaceRgb.g) + 0.0722 * channel(surfaceRgb.b);
+        const automaticInk = surfaceLuminance > 0.42 ? '#172b42' : '#edf3ef';
+        const automaticMuted = surfaceLuminance > 0.42 ? 'rgba(23, 43, 66, 0.72)' : 'rgba(237, 243, 239, 0.72)';
+        const customTextColor = (localStorage.getItem('systemTextColorMode') || 'auto') === 'custom';
+
         [root, body].forEach(target => {
             // As variáveis do tema recebem prioridade para vencer os overrides
             // !important do tema escuro e manter as escolhas do usuário nos dois modos.
             target.style.setProperty('--bg-main', config.background, 'important');
             target.style.setProperty('--card-bg', config.surface, 'important');
+            target.style.setProperty('--input-bg', config.surface, 'important');
+            if (!customTextColor) {
+                target.style.setProperty('--text-primary', automaticInk, 'important');
+                target.style.setProperty('--text-secondary', automaticMuted, 'important');
+            }
             target.style.setProperty('--radius-lg', (Number(config.radius) + 2) + 'px', 'important');
             target.style.setProperty('--radius-md', config.radius + 'px', 'important');
             target.style.setProperty('--sustein-font-family', fontMap[config.fontFamily] || fontMap.system, 'important');
