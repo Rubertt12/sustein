@@ -2761,12 +2761,14 @@
             arial: 'Arial, sans-serif',
             nunito: 'Nunito, system-ui, sans-serif'
         };
-        root.style.setProperty('--bg-main', config.background);
-        root.style.setProperty('--card-bg', config.surface);
-        root.style.setProperty('--radius-lg', (Number(config.radius) + 2) + 'px');
-        root.style.setProperty('--radius-md', config.radius + 'px');
-        root.style.setProperty('--sustein-font-family', fontMap[config.fontFamily] || fontMap.system);
-        root.style.setProperty('--ubuntu-sidebar-bg', config.sidebar);
+        [root, body].forEach(target => {
+            target.style.setProperty('--bg-main', config.background);
+            target.style.setProperty('--card-bg', config.surface);
+            target.style.setProperty('--radius-lg', (Number(config.radius) + 2) + 'px');
+            target.style.setProperty('--radius-md', config.radius + 'px');
+            target.style.setProperty('--sustein-font-family', fontMap[config.fontFamily] || fontMap.system);
+            target.style.setProperty('--ubuntu-sidebar-bg', config.sidebar);
+        });
         body.dataset.density = config.density;
         document.querySelectorAll('.sidebar .menu-item').forEach(item => {
             const saved = config.menu.find(entry => entry.id === item.id);
