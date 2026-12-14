@@ -155,20 +155,20 @@
 <div class="main-content">
 <div class="sustein-appbar" aria-label="Barra superior do sistema">
   <div class="sustein-appbar-context">
-    <span class="sustein-appbar-kicker">SUSTEIN / OPERAÇÕES</span>
+    <span class="sustein-appbar-kicker" id="sustein-brand-label">SUSTEIN / OPERAÇÕES</span>
     <span class="sustein-appbar-divider">/</span>
     <span class="sustein-appbar-current">Central de inventário</span>
   </div>
   <div class="sustein-appbar-meta">
     <span class="sustein-live-dot"></span>
-    <span>Ambiente de trabalho</span>
+    <span id="sustein-environment-label">Ambiente de trabalho</span>
     <span class="sustein-appbar-mark">ST</span>
   </div>
 </div>
 
     <div class="welcome-banner">
         <h2 id="sustein-main-heading">Controle de Inventário e Trocas</h2>
-        <p>Sistema para consulta, registro de trocas e agendamentos de ativos.</p>
+        <p id="sustein-welcome-subtitle">Sistema para consulta, registro de trocas e agendamentos de ativos.</p>
     </div>
 
     <!-- PAINEL DE DASHBOARD -->
@@ -693,6 +693,15 @@
                         </label>
                         <label>Título principal da tela inicial
                             <input id="customMainHeading" type="text" maxlength="64" placeholder="Controle de Inventário e Trocas" onchange="updateSusteinCustomization()">
+                        </label>
+                        <label>Identificação da marca
+                            <input id="customBrandLabel" type="text" maxlength="48" placeholder="SUSTEIN / OPERAÇÕES" onchange="updateSusteinCustomization()">
+                        </label>
+                        <label>Texto de boas-vindas
+                            <input id="customWelcomeSubtitle" type="text" maxlength="100" placeholder="Sistema para consulta..." onchange="updateSusteinCustomization()">
+                        </label>
+                        <label>Texto do ambiente
+                            <input id="customEnvironmentLabel" type="text" maxlength="40" placeholder="Ambiente de trabalho" onchange="updateSusteinCustomization()">
                         </label>
                         <label>Fonte do sistema
                             <select id="customFontFamily" onchange="updateSusteinCustomization()">
@@ -2710,6 +2719,9 @@
     const SUSTEIN_CUSTOM_DEFAULTS = {
         siteTitle: 'Central de inventário',
         mainHeading: 'Controle de Inventário e Trocas',
+        brandLabel: 'SUSTEIN / OPERAÇÕES',
+        welcomeSubtitle: 'Sistema para consulta, registro de trocas e agendamentos de ativos.',
+        environmentLabel: 'Ambiente de trabalho',
         fontFamily: 'system',
         density: 'comfortable',
         radius: '14',
@@ -2796,9 +2808,21 @@
         document.title = (config.siteTitle || SUSTEIN_CUSTOM_DEFAULTS.siteTitle) + ' — Sustein';
         const mainHeading = document.getElementById('sustein-main-heading');
         if (mainHeading) mainHeading.textContent = config.mainHeading || SUSTEIN_CUSTOM_DEFAULTS.mainHeading;
+        const brandLabel = document.getElementById('sustein-brand-label');
+        if (brandLabel) brandLabel.textContent = config.brandLabel || SUSTEIN_CUSTOM_DEFAULTS.brandLabel;
+        const welcomeSubtitle = document.getElementById('sustein-welcome-subtitle');
+        if (welcomeSubtitle) welcomeSubtitle.textContent = config.welcomeSubtitle || SUSTEIN_CUSTOM_DEFAULTS.welcomeSubtitle;
+        const environmentLabel = document.getElementById('sustein-environment-label');
+        if (environmentLabel) environmentLabel.textContent = config.environmentLabel || SUSTEIN_CUSTOM_DEFAULTS.environmentLabel;
         const titleInput = document.getElementById('customSiteTitle');
         const mainHeadingInput = document.getElementById('customMainHeading');
         if (mainHeadingInput) mainHeadingInput.value = config.mainHeading || SUSTEIN_CUSTOM_DEFAULTS.mainHeading;
+        const brandInput = document.getElementById('customBrandLabel');
+        if (brandInput) brandInput.value = config.brandLabel || SUSTEIN_CUSTOM_DEFAULTS.brandLabel;
+        const subtitleInput = document.getElementById('customWelcomeSubtitle');
+        if (subtitleInput) subtitleInput.value = config.welcomeSubtitle || SUSTEIN_CUSTOM_DEFAULTS.welcomeSubtitle;
+        const environmentInput = document.getElementById('customEnvironmentLabel');
+        if (environmentInput) environmentInput.value = config.environmentLabel || SUSTEIN_CUSTOM_DEFAULTS.environmentLabel;
         const fontInput = document.getElementById('customFontFamily');
         const densityInput = document.getElementById('customDensity');
         const radiusInput = document.getElementById('customRadius');
@@ -2822,6 +2846,9 @@
         const value = id => document.getElementById(id)?.value;
         config.siteTitle = (value('customSiteTitle') || SUSTEIN_CUSTOM_DEFAULTS.siteTitle).trim().slice(0, 48);
         config.mainHeading = (value('customMainHeading') || SUSTEIN_CUSTOM_DEFAULTS.mainHeading).trim().slice(0, 64);
+        config.brandLabel = (value('customBrandLabel') || SUSTEIN_CUSTOM_DEFAULTS.brandLabel).trim().slice(0, 48);
+        config.welcomeSubtitle = (value('customWelcomeSubtitle') || SUSTEIN_CUSTOM_DEFAULTS.welcomeSubtitle).trim().slice(0, 100);
+        config.environmentLabel = (value('customEnvironmentLabel') || SUSTEIN_CUSTOM_DEFAULTS.environmentLabel).trim().slice(0, 40);
         config.fontFamily = value('customFontFamily') || 'system';
         config.density = value('customDensity') || 'comfortable';
         config.radius = ['8', '14', '20', '26'].includes(value('customRadius')) ? value('customRadius') : '14';
