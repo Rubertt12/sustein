@@ -4533,3 +4533,42 @@ body.dark-mode .settings-group-item,
 body.dark-mode .dashboard-collapse-bar {
   background: var(--card-bg) !important;
 }
+
+
+/* Temas de cores prontos do personalizador */
+.custom-color-presets {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(155px, 1fr));
+    gap: 12px;
+    margin-top: 14px;
+}
+.custom-color-preset {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 7px;
+    min-height: 108px;
+    padding: 13px;
+    border: 1px solid var(--border-color);
+    border-radius: 12px;
+    background: var(--card-bg);
+    color: var(--text-primary);
+    text-align: left;
+    cursor: pointer;
+    transition: transform .18s ease, border-color .18s ease, box-shadow .18s ease;
+}
+.custom-color-preset:hover {
+    transform: translateY(-2px);
+    border-color: var(--ms-blue);
+    box-shadow: var(--shadow-md);
+}
+.custom-color-preset strong { font-size: 13px; }
+.custom-color-preset small { color: var(--text-secondary); font-size: 11px; }
+.custom-preset-swatches { display: flex; align-items: center; gap: 5px; }
+.custom-preset-swatches i {
+    display: block;
+    width: 22px;
+    height: 22px;
+    border: 1px solid rgba(100, 116, 139, .25);
+    border-radius: 7px;
+}
