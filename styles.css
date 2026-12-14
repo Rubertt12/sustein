@@ -4657,3 +4657,55 @@ body.dark-mode .sidebar, body.dark-mode .sidebar.dock-left,
 body.dark-mode .sidebar.dock-left.mode-icons-floating { background:#0a1525 !important; }
 body.dark-mode .welcome-banner { background:#172b46 !important; color:#f1f5f9 !important; }
 body.dark-mode .welcome-banner h2, body.dark-mode .welcome-banner p { color:#f1f5f9 !important; }
+
+
+/* Dark mode: botões neutros e seus estados não podem herdar fundo branco. */
+body.dark-mode button.ms-btn-secondary,
+body.dark-mode .ms-btn-secondary,
+body.dark-mode .config-actions .ms-btn-secondary.active,
+body.dark-mode .color-mode-buttons .ms-btn,
+body.dark-mode .view-toggle-buttons button,
+body.dark-mode .dashboard-collapse-btn,
+body.dark-mode .settings-section-content button:not(.ms-btn-success):not(.ms-btn-danger):not(.btn-success):not(.btn-danger),
+body.dark-mode .customizer-group button:not(.ms-btn-success):not(.ms-btn-danger):not(.btn-success):not(.btn-danger),
+body.dark-mode button.icon-btn,
+body.dark-mode .toolbar-row button:not(.ms-btn-success):not(.ms-btn-danger):not(.btn-success):not(.btn-danger) {
+  background: #1b2a40 !important;
+  background-color: #1b2a40 !important;
+  color: #e8eef7 !important;
+  border-color: #34445b !important;
+  box-shadow: none !important;
+}
+body.dark-mode button.ms-btn-secondary:hover,
+body.dark-mode .ms-btn-secondary:hover,
+body.dark-mode .config-actions .ms-btn-secondary.active:hover,
+body.dark-mode .color-mode-buttons .ms-btn:hover,
+body.dark-mode .view-toggle-buttons button:hover,
+body.dark-mode .dashboard-collapse-btn:hover,
+body.dark-mode .settings-section-content button:not(.ms-btn-success):not(.ms-btn-danger):not(.btn-success):not(.btn-danger):hover,
+body.dark-mode .customizer-group button:not(.ms-btn-success):not(.ms-btn-danger):not(.btn-success):not(.btn-danger):hover,
+body.dark-mode button.icon-btn:hover,
+body.dark-mode .toolbar-row button:not(.ms-btn-success):not(.ms-btn-danger):not(.btn-success):not(.btn-danger):hover {
+  background: #263852 !important;
+  background-color: #263852 !important;
+  color: #ffffff !important;
+  border-color: #526783 !important;
+}
+/* Botões semânticos mantêm a cor de ação, com contraste explícito no texto. */
+body.dark-mode .ms-btn:not(.ms-btn-secondary),
+body.dark-mode button.ms-btn:not(.ms-btn-secondary) {
+  color: var(--button-text-color, #ffffff);
+}
+body.dark-mode .ms-btn-success,
+body.dark-mode .btn-success,
+body.dark-mode .ms-btn-danger,
+body.dark-mode .btn-danger {
+  color: #ffffff !important;
+}
+body.dark-mode button:disabled,
+body.dark-mode .ms-btn:disabled {
+  background: #263244 !important;
+  color: #8795a8 !important;
+  border-color: #34445b !important;
+  opacity: .7;
+}
