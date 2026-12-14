@@ -13,6 +13,7 @@
 <link rel="icon" type="image/x-icon" href="/img/favicon_inventario.ico">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Material+Symbols+Rounded:opsz,wght,FILL,GRAD@20..48,100..700,0..1,-50..200" />
 <link rel="stylesheet" href="styles.css?v=20261113-sustein-3">
+<link rel="stylesheet" href="sidebar-ubuntu.css?v=1">
 
 </head>
 
@@ -5883,5 +5884,48 @@
         // }
     });
 </script>
+<script>
+/* Sidebar Ubuntu: dock compacto com expansão manual e preferência persistente. */
+window.addEventListener('DOMContentLoaded', () => {
+  const sidebar = document.querySelector('.sidebar');
+  if (!sidebar) return;
+
+  const toggle = document.createElement('button');
+  toggle.id = 'ubuntu-sidebar-toggle';
+  toggle.type = 'button';
+  toggle.setAttribute('aria-label', 'Expandir menu');
+  toggle.setAttribute('aria-expanded', 'false');
+  toggle.title = 'Expandir menu';
+  toggle.innerHTML = '<span class="material-symbols-rounded" aria-hidden="true">chevron_right</span>';
+  sidebar.appendChild(toggle);
+
+  const applyState = (expanded) => {
+    sidebar.classList.toggle('ubuntu-expanded', expanded);
+    document.body.classList.toggle('ubuntu-sidebar-expanded', expanded);
+    toggle.setAttribute('aria-expanded', String(expanded));
+    toggle.setAttribute('aria-label', expanded ? 'Recolher menu' : 'Expandir menu');
+    toggle.title = expanded ? 'Recolher menu' : 'Expandir menu';
+    const icon = toggle.querySelector('.material-symbols-rounded');
+    if (icon) icon.textContent = expanded ? 'chevron_left' : 'chevron_right';
+  };
+
+  const saved = localStorage.getItem('susteinSidebarExpanded') === 'true';
+  applyState(saved);
+  toggle.addEventListener('click', () => {
+    const expanded = !sidebar.classList.contains('ubuntu-expanded');
+    localStorage.setItem('susteinSidebarExpanded', String(expanded));
+    applyState(expanded);
+  });
+
+  sidebar.querySelectorAll('.menu-item > button').forEach((button) => {
+    const label = button.querySelector('span:not(.icon)');
+    if (label) {
+      button.setAttribute('aria-label', label.textContent.trim());
+      button.title = label.textContent.trim();
+    }
+  });
+});
+</script>
+
 </body>
 </html>
