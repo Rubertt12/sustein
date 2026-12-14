@@ -13,7 +13,7 @@
 <link rel="icon" type="image/x-icon" href="/img/favicon_inventario.ico">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Material+Symbols+Rounded:opsz,wght,FILL,GRAD@20..48,100..700,0..1,-50..200" />
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Nunito:wght@400;600;700&family=Roboto:wght@400;500;700&display=swap" />
-<link rel="stylesheet" href="styles.css?v=20261214-theme-dark-1">
+<link rel="stylesheet" href="styles.css?v=20261214-color-presets-1">
 <link rel="stylesheet" href="sidebar-ubuntu.css?v=2">
 
 </head>
@@ -686,6 +686,17 @@
             </div>
             <div class="settings-section-content sustein-customizer">
                 <p class="text-secondary">Personalize a identidade visual, a densidade das telas e a navegação. As alterações ficam salvas neste dispositivo.</p>
+                <section class="customizer-group">
+                    <h4><span class="material-symbols-rounded">palette</span> Temas de cores prontos</h4>
+                    <p class="text-secondary">Escolha uma combinação pronta para aplicar no fundo, nos cards, na sidebar e na cor principal. Funciona nos temas claro e escuro.</p>
+                    <div class="custom-color-presets" aria-label="Temas de cores">
+                        <button type="button" class="custom-color-preset" onclick="applySusteinColorPreset('blue')"><span class="custom-preset-swatches"><i style="background:#f4f7fb"></i><i style="background:#ffffff"></i><i style="background:#172b4d"></i><i style="background:#2563eb"></i></span><strong>Azul profissional</strong><small>Clássico e corporativo</small></button>
+                        <button type="button" class="custom-color-preset" onclick="applySusteinColorPreset('graphite')"><span class="custom-preset-swatches"><i style="background:#f3f4f6"></i><i style="background:#ffffff"></i><i style="background:#202938"></i><i style="background:#475569"></i></span><strong>Grafite</strong><small>Neutro e discreto</small></button>
+                        <button type="button" class="custom-color-preset" onclick="applySusteinColorPreset('green')"><span class="custom-preset-swatches"><i style="background:#f2f8f5"></i><i style="background:#ffffff"></i><i style="background:#173b32"></i><i style="background:#15803d"></i></span><strong>Verde executivo</strong><small>Suave e equilibrado</small></button>
+                        <button type="button" class="custom-color-preset" onclick="applySusteinColorPreset('purple')"><span class="custom-preset-swatches"><i style="background:#f7f5ff"></i><i style="background:#ffffff"></i><i style="background:#302454"></i><i style="background:#7c3aed"></i></span><strong>Roxo moderno</strong><small>Visual contemporâneo</small></button>
+                        <button type="button" class="custom-color-preset" onclick="applySusteinColorPreset('ocean')"><span class="custom-preset-swatches"><i style="background:#f0f9ff"></i><i style="background:#ffffff"></i><i style="background:#123047"></i><i style="background:#0891b2"></i></span><strong>Oceano</strong><small>Azul com ciano</small></button>
+                    </div>
+                </section>
                 <section class="customizer-group">
                     <h4><span class="material-symbols-rounded">brush</span> Identidade visual</h4>
                     <div class="customizer-grid">
@@ -2842,6 +2853,31 @@
         if (sidebarInput) sidebarInput.value = config.sidebar;
         if (accentInput) accentInput.value = localStorage.getItem('accentColor') || '#4f46e5';
         renderCustomizationMenuEditor();
+    }
+
+    function applySusteinColorPreset(name) {
+        const presets = {
+            blue: { background: '#f4f7fb', surface: '#ffffff', sidebar: '#172b4d', accent: '#2563eb' },
+            graphite: { background: '#f3f4f6', surface: '#ffffff', sidebar: '#202938', accent: '#475569' },
+            green: { background: '#f2f8f5', surface: '#ffffff', sidebar: '#173b32', accent: '#15803d' },
+            purple: { background: '#f7f5ff', surface: '#ffffff', sidebar: '#302454', accent: '#7c3aed' },
+            ocean: { background: '#f0f9ff', surface: '#ffffff', sidebar: '#123047', accent: '#0891b2' }
+        };
+        const preset = presets[name];
+        if (!preset) return;
+        const fields = {
+            customBackgroundColor: preset.background,
+            customSurfaceColor: preset.surface,
+            customSidebarColor: preset.sidebar,
+            customAccentColor: preset.accent
+        };
+        Object.entries(fields).forEach(([id, color]) => {
+            const input = document.getElementById(id);
+            if (input) input.value = color;
+        });
+        updateSusteinCustomization();
+        setAccentColor(preset.accent);
+        showToast('Tema de cores aplicado. Você ainda pode ajustar cada cor manualmente.', 'success');
     }
 
     function updateSusteinCustomization() {
