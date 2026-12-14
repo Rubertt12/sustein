@@ -481,6 +481,9 @@
                 <button onclick="showSettingsSection('settings-colors-view')" class="ms-btn ms-btn-secondary settings-color-menu-btn">
                     <span class="material-symbols-rounded">palette</span> Cores do Sistema
                 </button>
+                <button onclick="showSettingsSection('settings-customization-view')" class="ms-btn ms-btn-secondary">
+                    <span class="material-symbols-rounded">tune</span> Personalização Completa
+                </button>
                 <button onclick="showSettingsSection('settings-dashboard-view')" class="ms-btn ms-btn-secondary">
                     <span class="material-symbols-rounded">dashboard</span> Configurações do Dashboard
                 </button>
@@ -667,6 +670,81 @@
                         <span class="material-symbols-rounded">tune</span>
                         Você pode deixar os textos automáticos ou personalizar quando precisar.
                     </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Personalização completa do Sustein -->
+        <div id="settings-customization-view" class="settings-sub-view">
+            <div class="settings-header">
+                <button onclick="showSettingsMainMenu()" class="ms-btn ms-btn-sm ms-btn-secondary" style="margin-right: 10px;">
+                    <span class="material-symbols-rounded">arrow_back</span> Voltar
+                </button>
+                <span class="material-symbols-rounded">tune</span>
+                <h3>Personalização Completa</h3>
+            </div>
+            <div class="settings-section-content sustein-customizer">
+                <p class="text-secondary">Personalize a identidade visual, a densidade das telas e a navegação. As alterações ficam salvas neste dispositivo.</p>
+                <section class="customizer-group">
+                    <h4><span class="material-symbols-rounded">brush</span> Identidade visual</h4>
+                    <div class="customizer-grid">
+                        <label>Nome exibido no topo
+                            <input id="customSiteTitle" type="text" maxlength="48" placeholder="Central de inventário" onchange="updateSusteinCustomization()">
+                        </label>
+                        <label>Fonte do sistema
+                            <select id="customFontFamily" onchange="updateSusteinCustomization()">
+                                <option value="system">Padrão do dispositivo</option>
+                                <option value="segoe">Segoe UI</option>
+                                <option value="inter">Inter</option>
+                                <option value="roboto">Roboto</option>
+                                <option value="arial">Arial</option>
+                                <option value="nunito">Nunito</option>
+                            </select>
+                        </label>
+                        <label>Fundo das telas
+                            <input id="customBackgroundColor" type="color" value="#f8fafc" onchange="updateSusteinCustomization()">
+                        </label>
+                        <label>Superfície dos cards e painéis
+                            <input id="customSurfaceColor" type="color" value="#ffffff" onchange="updateSusteinCustomization()">
+                        </label>
+                        <label>Fundo da sidebar
+                            <input id="customSidebarColor" type="color" value="#182b35" onchange="updateSusteinCustomization()">
+                        </label>
+                        <label>Cor principal
+                            <input id="customAccentColor" type="color" value="#4f46e5" onchange="setAccentColor(this.value)">
+                        </label>
+                    </div>
+                </section>
+                <section class="customizer-group">
+                    <h4><span class="material-symbols-rounded">dashboard_customize</span> Layout e espaçamento</h4>
+                    <div class="customizer-grid">
+                        <label>Densidade da interface
+                            <select id="customDensity" onchange="updateSusteinCustomization()">
+                                <option value="comfortable">Confortável</option>
+                                <option value="compact">Compacta</option>
+                                <option value="spacious">Espaçada</option>
+                            </select>
+                        </label>
+                        <label>Arredondamento dos cards
+                            <select id="customRadius" onchange="updateSusteinCustomization()">
+                                <option value="8">Discreto</option>
+                                <option value="14">Padrão</option>
+                                <option value="20">Arredondado</option>
+                                <option value="26">Bem arredondado</option>
+                            </select>
+                        </label>
+                    </div>
+                </section>
+                <section class="customizer-group">
+                    <h4><span class="material-symbols-rounded">edit_note</span> Textos e navegação</h4>
+                    <p class="text-secondary">Renomeie os menus, escolha quais aparecem e altere a ordem em que são exibidos.</p>
+                    <div id="customMenuEditor" class="custom-menu-editor"></div>
+                </section>
+                <div class="customizer-actions">
+                    <button type="button" class="ms-btn ms-btn-secondary" onclick="resetSusteinCustomization()">
+                        <span class="material-symbols-rounded">restart_alt</span> Restaurar personalização padrão
+                    </button>
+                    <span id="customizerSaveStatus" class="text-secondary" aria-live="polite">Preferências salvas neste dispositivo.</span>
                 </div>
             </div>
         </div>
@@ -2625,6 +2703,205 @@
             'info'
         );
     }
+    // --- PERSONALIZAÇÃO GLOBAL DO SUSTEIN ---
+    const SUSTEIN_CUSTOM_DEFAULTS = {
+        siteTitle: 'Central de inventário',
+        fontFamily: 'system',
+        density: 'comfortable',
+        radius: '14',
+        background: '#f8fafc',
+        surface: '#ffffff',
+        sidebar: '#182b35',
+        menu: [
+            { id: 'menu-dashboard', label: 'Dashboard', visible: true },
+            { id: 'menu-registrar-troca', label: 'Troca Desktop', visible: true },
+            { id: 'menu-monitores', label: 'Trocar Monitor', visible: true },
+            { id: 'menu-relatorio', label: 'Relatórios', visible: true },
+            { id: 'menu-configuracoes', label: 'Configurações', visible: true }
+        ]
+    };
+
+    function getSusteinCustomization() {
+        try {
+            const saved = JSON.parse(localStorage.getItem('susteinCustomization') || '{}');
+            const menuSaved = Array.isArray(saved.menu) ? saved.menu : SUSTEIN_CUSTOM_DEFAULTS.menu;
+            const menuById = new Map(menuSaved.map(item => [item.id, item]));
+            return {
+                ...SUSTEIN_CUSTOM_DEFAULTS,
+                ...saved,
+                menu: SUSTEIN_CUSTOM_DEFAULTS.menu.map(item => ({
+                    ...item,
+                    ...(menuById.get(item.id) || {})
+                })).sort((a, b) => {
+                    const order = menuSaved.map(item => item.id);
+                    return order.indexOf(a.id) - order.indexOf(b.id);
+                })
+            };
+        } catch (error) {
+            console.warn('Personalização inválida; usando padrão.', error);
+            return JSON.parse(JSON.stringify(SUSTEIN_CUSTOM_DEFAULTS));
+        }
+    }
+
+    function saveSusteinCustomization(config) {
+        localStorage.setItem('susteinCustomization', JSON.stringify(config));
+        const status = document.getElementById('customizerSaveStatus');
+        if (status) status.textContent = 'Alterações salvas neste dispositivo.';
+    }
+
+    function applySusteinCustomization() {
+        const config = getSusteinCustomization();
+        const root = document.documentElement;
+        const body = document.body;
+        const fontMap = {
+            system: 'system-ui, -apple-system, BlinkMacSystemFont, sans-serif',
+            segoe: '"Segoe UI", system-ui, sans-serif',
+            inter: 'Inter, system-ui, sans-serif',
+            roboto: 'Roboto, Arial, sans-serif',
+            arial: 'Arial, sans-serif',
+            nunito: 'Nunito, system-ui, sans-serif'
+        };
+        root.style.setProperty('--bg-main', config.background);
+        root.style.setProperty('--card-bg', config.surface);
+        root.style.setProperty('--radius-lg', (Number(config.radius) + 2) + 'px');
+        root.style.setProperty('--radius-md', config.radius + 'px');
+        root.style.setProperty('--sustein-font-family', fontMap[config.fontFamily] || fontMap.system);
+        root.style.setProperty('--ubuntu-sidebar-bg', config.sidebar);
+        body.dataset.density = config.density;
+        document.querySelectorAll('.sidebar .menu-item').forEach(item => {
+            const saved = config.menu.find(entry => entry.id === item.id);
+            if (!saved) return;
+            const label = item.querySelector('button span:not(.icon)');
+            if (label) label.textContent = saved.label;
+            item.hidden = saved.visible === false;
+            const button = item.querySelector('button');
+            if (button && label) {
+                button.setAttribute('aria-label', saved.label);
+                button.title = saved.label;
+            }
+        });
+        const menu = document.querySelector('.sidebar-menu');
+        if (menu) config.menu.forEach(entry => {
+            const item = document.getElementById(entry.id);
+            if (item && item.parentElement === menu) menu.appendChild(item);
+        });
+        const title = document.querySelector('.sustein-appbar-current');
+        if (title) title.textContent = config.siteTitle || SUSTEIN_CUSTOM_DEFAULTS.siteTitle;
+        const titleInput = document.getElementById('customSiteTitle');
+        const fontInput = document.getElementById('customFontFamily');
+        const densityInput = document.getElementById('customDensity');
+        const radiusInput = document.getElementById('customRadius');
+        const bgInput = document.getElementById('customBackgroundColor');
+        const surfaceInput = document.getElementById('customSurfaceColor');
+        const sidebarInput = document.getElementById('customSidebarColor');
+        const accentInput = document.getElementById('customAccentColor');
+        if (titleInput) titleInput.value = config.siteTitle;
+        if (fontInput) fontInput.value = config.fontFamily;
+        if (densityInput) densityInput.value = config.density;
+        if (radiusInput) radiusInput.value = config.radius;
+        if (bgInput) bgInput.value = config.background;
+        if (surfaceInput) surfaceInput.value = config.surface;
+        if (sidebarInput) sidebarInput.value = config.sidebar;
+        if (accentInput) accentInput.value = localStorage.getItem('accentColor') || '#4f46e5';
+        renderCustomizationMenuEditor();
+    }
+
+    function updateSusteinCustomization() {
+        const config = getSusteinCustomization();
+        const value = id => document.getElementById(id)?.value;
+        config.siteTitle = (value('customSiteTitle') || SUSTEIN_CUSTOM_DEFAULTS.siteTitle).trim().slice(0, 48);
+        config.fontFamily = value('customFontFamily') || 'system';
+        config.density = value('customDensity') || 'comfortable';
+        config.radius = ['8', '14', '20', '26'].includes(value('customRadius')) ? value('customRadius') : '14';
+        config.background = normalizeHexColor(value('customBackgroundColor')) || SUSTEIN_CUSTOM_DEFAULTS.background;
+        config.surface = normalizeHexColor(value('customSurfaceColor')) || SUSTEIN_CUSTOM_DEFAULTS.surface;
+        config.sidebar = normalizeHexColor(value('customSidebarColor')) || SUSTEIN_CUSTOM_DEFAULTS.sidebar;
+        saveSusteinCustomization(config);
+        applySusteinCustomization();
+    }
+
+    function renderCustomizationMenuEditor() {
+        const host = document.getElementById('customMenuEditor');
+        if (!host) return;
+        const config = getSusteinCustomization();
+        host.replaceChildren();
+        config.menu.forEach((entry, index) => {
+            const row = document.createElement('div');
+            row.className = 'custom-menu-row';
+            const name = document.createElement('input');
+            name.type = 'text';
+            name.maxLength = 28;
+            name.value = entry.label;
+            name.setAttribute('aria-label', 'Nome do menu ' + entry.label);
+            name.addEventListener('change', () => {
+                const next = getSusteinCustomization();
+                const item = next.menu.find(menuItem => menuItem.id === entry.id);
+                if (item) item.label = name.value.trim().slice(0, 28) || entry.label;
+                saveSusteinCustomization(next);
+                applySusteinCustomization();
+            });
+            const visibleLabel = document.createElement('label');
+            visibleLabel.className = 'custom-menu-visible';
+            const visible = document.createElement('input');
+            visible.type = 'checkbox';
+            visible.checked = entry.visible !== false;
+            visible.addEventListener('change', () => setCustomizationMenuVisible(entry.id, visible.checked));
+            visibleLabel.append(visible, document.createTextNode(' Exibir'));
+            const actions = document.createElement('div');
+            actions.className = 'custom-menu-order';
+            [-1, 1].forEach(direction => {
+                const button = document.createElement('button');
+                button.type = 'button';
+                button.className = 'ms-btn ms-btn-secondary ms-btn-sm';
+                button.textContent = direction < 0 ? '↑' : '↓';
+                button.title = direction < 0 ? 'Mover para cima' : 'Mover para baixo';
+                button.disabled = direction < 0 ? index === 0 : index === config.menu.length - 1;
+                button.addEventListener('click', () => moveCustomizationMenu(entry.id, direction));
+                actions.appendChild(button);
+            });
+            row.append(name, visibleLabel, actions);
+            host.appendChild(row);
+        });
+    }
+
+    function setCustomizationMenuVisible(id, visible) {
+        const config = getSusteinCustomization();
+        const item = config.menu.find(entry => entry.id === id);
+        if (item) item.visible = Boolean(visible);
+        if (config.menu.every(entry => entry.visible === false)) {
+            showToast('Mantenha pelo menos um menu visível.', 'warning');
+            if (item) item.visible = true;
+        }
+        saveSusteinCustomization(config);
+        applySusteinCustomization();
+    }
+
+    function moveCustomizationMenu(id, direction) {
+        const config = getSusteinCustomization();
+        const index = config.menu.findIndex(entry => entry.id === id);
+        const nextIndex = index + direction;
+        if (index < 0 || nextIndex < 0 || nextIndex >= config.menu.length) return;
+        [config.menu[index], config.menu[nextIndex]] = [config.menu[nextIndex], config.menu[index]];
+        saveSusteinCustomization(config);
+        applySusteinCustomization();
+    }
+
+    function resetSusteinCustomization() {
+        showConfirmModal(
+            'Restaurar personalização',
+            'Isso restaurará nomes, ordem, visibilidade e aparência para o padrão. Deseja continuar?',
+            () => {
+                localStorage.removeItem('susteinCustomization');
+                localStorage.removeItem('accentColor');
+                applyAccentColor(DEFAULT_ACCENT_COLOR, { persist: false, syncInputs: true });
+                applySusteinCustomization();
+                showToast('Personalização restaurada para o padrão.', 'success');
+            },
+            'Restaurar',
+            'Cancelar'
+        );
+    }
+
     // --- NAVEGAÇÃO ROBUSTA DAS CONFIGURAÇÕES ---
     // Centraliza o controle de visibilidade para impedir que o menu principal
     // e as sub-telas fiquem todos ocultos após trocas rápidas de painel.
@@ -5693,6 +5970,7 @@
 
         // Aplica a cor de destaque e as preferências de texto antes de renderizar o dashboard.
         applyAccentColor(localStorage.getItem('accentColor') || DEFAULT_ACCENT_COLOR, { persist: false, syncInputs: true });
+        applySusteinCustomization();
         applySystemTextColor(localStorage.getItem('systemTextColor'), { persist: false, syncInputs: true });
         updateButtonTextColorUI();
 
@@ -5811,7 +6089,7 @@
             setSettingsMenuLayout(dashboardSettings.settingsMenuLayout); // Apply settings menu layout on load
             configurarSidebar();
             updateSideDockModeUI();
-            document.getElementById('sidebar-pull-tab').addEventListener('click', toggleSidebar);
+            document.getElementById('sidebar-pull-tab')?.addEventListener('click', toggleSidebar);
             setupPanelPreviews();
             initializeDashboardCardCollapse();
             updateDashboardSettingsUI(); // Atualiza o estado dos botões de configuração do dashboard
@@ -5886,39 +6164,10 @@
     });
 </script>
 <script>
-/* Sidebar Ubuntu: dock compacto com expansão manual e preferência persistente. */
+/* Sidebar dock: expande ao passar o cursor; sem botão extra de recolher. */
 window.addEventListener('DOMContentLoaded', () => {
-  const sidebar = document.querySelector('.sidebar');
-  if (!sidebar) return;
-
-  const toggle = document.createElement('button');
-  toggle.id = 'ubuntu-sidebar-toggle';
-  toggle.type = 'button';
-  toggle.setAttribute('aria-label', 'Expandir menu');
-  toggle.setAttribute('aria-expanded', 'false');
-  toggle.title = 'Expandir menu';
-  toggle.innerHTML = '<span class="material-symbols-rounded" aria-hidden="true">chevron_right</span>';
-  sidebar.appendChild(toggle);
-
-  const applyState = (expanded) => {
-    sidebar.classList.toggle('ubuntu-expanded', expanded);
-    document.body.classList.toggle('ubuntu-sidebar-expanded', expanded);
-    toggle.setAttribute('aria-expanded', String(expanded));
-    toggle.setAttribute('aria-label', expanded ? 'Recolher menu' : 'Expandir menu');
-    toggle.title = expanded ? 'Recolher menu' : 'Expandir menu';
-    const icon = toggle.querySelector('.material-symbols-rounded');
-    if (icon) icon.textContent = expanded ? 'chevron_left' : 'chevron_right';
-  };
-
-  const saved = localStorage.getItem('susteinSidebarExpanded') === 'true';
-  applyState(saved);
-  toggle.addEventListener('click', () => {
-    const expanded = !sidebar.classList.contains('ubuntu-expanded');
-    localStorage.setItem('susteinSidebarExpanded', String(expanded));
-    applyState(expanded);
-  });
-
-  sidebar.querySelectorAll('.menu-item > button').forEach((button) => {
+  document.getElementById('ubuntu-sidebar-toggle')?.remove();
+  document.querySelectorAll('.sidebar .menu-item > button').forEach(button => {
     const label = button.querySelector('span:not(.icon)');
     if (label) {
       button.setAttribute('aria-label', label.textContent.trim());
