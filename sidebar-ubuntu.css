@@ -216,7 +216,17 @@
 
 /* Personalização global — tokens controlados pelo painel do Sustein */
 :root, body { font-family: var(--sustein-font-family, 'Segoe UI', system-ui, sans-serif); }
-.sidebar.dock-left { background: var(--ubuntu-sidebar-bg, #182b35) !important; }
+body *:not(.material-symbols-rounded) {
+  font-family: var(--sustein-font-family, 'Segoe UI', system-ui, sans-serif) !important;
+}
+.sidebar.dock-left {
+  --ubuntu-sidebar-accent: var(--ms-blue);
+  background: var(--ubuntu-sidebar-bg, #182b35) !important;
+}
+.sidebar.dock-left::before {
+  color: var(--accent-contrast, #1a2b32) !important;
+  background: var(--ms-blue) !important;
+}
 .sidebar.dock-left .menu-item > button { font-family: var(--sustein-font-family, 'Segoe UI', system-ui, sans-serif) !important; }
 @media (min-width: 769px) {
   .sidebar.dock-left:hover {
