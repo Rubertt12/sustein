@@ -4709,3 +4709,135 @@ body.dark-mode .ms-btn:disabled {
   border-color: #34445b !important;
   opacity: .7;
 }
+
+
+/* Auditoria complementar — remover superfícies claras residuais no tema escuro. */
+body.dark-mode .dashboard-collapse-bar,
+body.dark-mode .kpi-card,
+body.dark-mode .card,
+body.dark-mode .chart-card,
+body.dark-mode .multiple-trades-card,
+body.dark-mode .report-header,
+body.dark-mode .report-body,
+body.dark-mode .settings-group-item,
+body.dark-mode .data-management-card,
+body.dark-mode .settings-container,
+body.dark-mode .settings-section,
+body.dark-mode .settings-section-content,
+body.dark-mode .settings-sub-view,
+body.dark-mode .customizer-group,
+body.dark-mode .customizer-section,
+body.dark-mode .table-container,
+body.dark-mode .table-responsive,
+body.dark-mode .modal-header,
+body.dark-mode .modal-body,
+body.dark-mode .modal-footer,
+body.dark-mode .ms-modal .modal-content,
+body.dark-mode .login-card,
+body.dark-mode .empty-state-box,
+body.dark-mode .activity-feed-item,
+body.dark-mode .suggestions-list,
+body.dark-mode .suggestions-list li,
+body.dark-mode .dropdown-menu,
+body.dark-mode .popover,
+body.dark-mode .panel-preview,
+body.dark-mode .preview-content-wrapper {
+  background-color: #111c2e !important;
+  color: #e8eef7 !important;
+  border-color: #29384d !important;
+}
+body.dark-mode .card-title,
+body.dark-mode .report-header h1,
+body.dark-mode .report-header h2,
+body.dark-mode .report-body h1,
+body.dark-mode .report-body h2,
+body.dark-mode .settings-container h1,
+body.dark-mode .settings-container h2,
+body.dark-mode .settings-container h3,
+body.dark-mode .settings-section h1,
+body.dark-mode .settings-section h2,
+body.dark-mode .settings-section h3,
+body.dark-mode .modal-header h1,
+body.dark-mode .modal-header h2,
+body.dark-mode .modal-header h3,
+body.dark-mode .modal-body,
+body.dark-mode .modal-body label,
+body.dark-mode .modal-footer,
+body.dark-mode .empty-state-box,
+body.dark-mode .activity-feed-item,
+body.dark-mode .suggestions-list li,
+body.dark-mode .table-container,
+body.dark-mode .table-responsive {
+  color: #e8eef7 !important;
+}
+body.dark-mode .settings-description,
+body.dark-mode .settings-container p,
+body.dark-mode .settings-section p,
+body.dark-mode .report-header p,
+body.dark-mode .report-body p,
+body.dark-mode .empty-state-box p,
+body.dark-mode .activity-feed-item small,
+body.dark-mode .activity-feed-item time,
+body.dark-mode .suggestions-list li small {
+  color: #a8b6c9 !important;
+}
+/* Elementos internos que costumam manter fundo branco por regras antigas. */
+body.dark-mode .card > .card-body,
+body.dark-mode .card .card-content,
+body.dark-mode .report-body .report-content,
+body.dark-mode .settings-group-item .settings-group-content,
+body.dark-mode .data-management-card .card-body,
+body.dark-mode .activity-feed-list,
+body.dark-mode .fila-lista,
+body.dark-mode .suggestions-list li:hover {
+  background-color: transparent !important;
+  color: #e8eef7 !important;
+}
+body.dark-mode .page-btn,
+body.dark-mode .pagination button,
+body.dark-mode .view-toggle-buttons button,
+body.dark-mode .filter-chip,
+body.dark-mode .tab-button,
+body.dark-mode .settings-tab,
+body.dark-mode .accordion-button {
+  background: #1b2a40 !important;
+  background-color: #1b2a40 !important;
+  color: #dce7f5 !important;
+  border-color: #34445b !important;
+}
+body.dark-mode .page-btn.active,
+body.dark-mode .tab-button.active,
+body.dark-mode .settings-tab.active,
+body.dark-mode .accordion-button[aria-expanded="true"] {
+  background: #263f5d !important;
+  color: #ffffff !important;
+  border-color: #52769b !important;
+}
+body.dark-mode .page-btn:hover,
+body.dark-mode .pagination button:hover,
+body.dark-mode .view-toggle-buttons button:hover,
+body.dark-mode .filter-chip:hover,
+body.dark-mode .tab-button:hover,
+body.dark-mode .settings-tab:hover {
+  background: #263852 !important;
+  color: #ffffff !important;
+  border-color: #526783 !important;
+}
+body.dark-mode hr,
+body.dark-mode .card-title,
+body.dark-mode .modal-header,
+body.dark-mode .modal-footer,
+body.dark-mode .report-header,
+body.dark-mode .report-body {
+  border-color: #29384d !important;
+}
+body.dark-mode .custom-preset-swatches i {
+  border-color: #526783 !important;
+}
+body.dark-mode .custom-preset-swatches i[style*="#ffffff"] {
+  outline: 1px solid #64748b;
+  outline-offset: -2px;
+}
+/* Scrollbars e seleção coerentes com o fundo escuro. */
+body.dark-mode ::selection { background: #365879; color: #ffffff; }
+body.dark-mode * { scrollbar-color: #40536b #111c2e; }
