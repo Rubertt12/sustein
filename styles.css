@@ -4499,3 +4499,37 @@ body.dark-mode .search-box input,body.dark-mode .grid-inputs input,body.dark-mod
  .card { padding:16px !important; }
 }
 @media(max-width:360px) { .kpi-container { grid-template-columns:1fr !important; } }
+
+
+/* Personalização do usuário prevalece nos dois temas, inclusive sobre regras antigas com !important. */
+body,
+body.dark-mode {
+  background-color: var(--bg-main) !important;
+  color: var(--text-primary) !important;
+}
+body .main-content,
+body.dark-mode .main-content {
+  background-color: transparent !important;
+  color: var(--text-primary) !important;
+}
+#sustein-main-heading,
+.welcome-banner h2,
+.sustein-appbar-current,
+.dashboard-collapse-title strong,
+.settings-header h3,
+.main-content h1,
+.main-content h2,
+.main-content h3,
+.main-content h4 {
+  color: var(--text-primary) !important;
+}
+body .kpi-card,
+body .card,
+body .settings-group-item,
+body .dashboard-collapse-bar,
+body.dark-mode .kpi-card,
+body.dark-mode .card,
+body.dark-mode .settings-group-item,
+body.dark-mode .dashboard-collapse-bar {
+  background: var(--card-bg) !important;
+}
