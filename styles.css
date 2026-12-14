@@ -4635,3 +4635,25 @@ body.dark-mode thead th { background:var(--ms-blue-light) !important; color:var(
 body.dark-mode tbody td,body.dark-mode tbody tr { color:var(--text-primary) !important; border-color:var(--border-color) !important; }
 body.dark-mode tbody tr:hover { background:var(--item-hover) !important; }
 body.dark-mode .ms-btn-secondary,body.dark-mode button.ms-btn-secondary { background:var(--card-bg) !important; color:var(--text-primary) !important; border-color:var(--border-color) !important; }
+
+/* Dark mode: superfícies realmente escuras em toda a interface. */
+body.dark-mode, body.dark-mode .main-content, body.dark-mode .ms-panel,
+body.dark-mode .settings-sub-view, body.dark-mode #settings-main-menu {
+  background-color:#0b1220 !important; color:var(--text-primary) !important;
+}
+body.dark-mode .kpi-card, body.dark-mode .card, body.dark-mode .settings-group-item,
+body.dark-mode .dashboard-collapse-bar, body.dark-mode .login-card,
+body.dark-mode .modal-content, body.dark-mode .custom-color-preset,
+body.dark-mode .settings-section-content, body.dark-mode .customizer-group,
+body.dark-mode .dashboard-order-list, body.dark-mode .dashboard-order-list-item {
+  background:#111c2e !important; color:var(--text-primary) !important; border-color:#29384d !important;
+}
+body.dark-mode input:not([type="checkbox"]):not([type="radio"]):not([type="color"]),
+body.dark-mode select, body.dark-mode textarea {
+  background-color:#172338 !important; color:#e8eef7 !important; border-color:#34445b !important;
+}
+body.dark-mode input::placeholder, body.dark-mode textarea::placeholder { color:#91a1b7 !important; }
+body.dark-mode .sidebar, body.dark-mode .sidebar.dock-left,
+body.dark-mode .sidebar.dock-left.mode-icons-floating { background:#0a1525 !important; }
+body.dark-mode .welcome-banner { background:#172b46 !important; color:#f1f5f9 !important; }
+body.dark-mode .welcome-banner h2, body.dark-mode .welcome-banner p { color:#f1f5f9 !important; }
