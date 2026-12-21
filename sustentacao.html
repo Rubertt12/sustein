@@ -491,49 +491,64 @@
 
     <!-- PAINEL DE DEVOLUÇÕES E ESTOQUE DE MÁQUINAS POSITIVO -->
     <div id="panel-devolucoes" class="ms-panel">
-        <div class="lifecycle-collapse-toolbar">
-            <div class="lifecycle-collapse-copy">
-                <span class="material-symbols-rounded">tune</span>
-                <div><strong>Operações do Estoque TI</strong><small>Recolha os formulários para liberar espaço na tela.</small></div>
+        <div class="card lifecycle-card" style="margin-bottom:18px;">
+            <div class="lifecycle-card-heading">
+                <div class="card-title"><span class="material-symbols-rounded">inventory_2</span> Ciclo de vida dos equipamentos</div>
+                <button type="button" class="ms-btn ms-btn-secondary lifecycle-card-toggle" data-lifecycle-toggle="lifecycleInfoContent" aria-expanded="true" aria-controls="lifecycleInfoContent">
+                    <span class="material-symbols-rounded" data-toggle-icon>expand_less</span><span data-toggle-label>Recolher</span>
+                </button>
             </div>
-            <button id="lifecycleCollapseBtn" type="button" class="ms-btn ms-btn-secondary" onclick="toggleLifecycleSections()" aria-expanded="true" aria-controls="lifecycleSectionsContent">
-                <span id="lifecycleCollapseIcon" class="material-symbols-rounded">unfold_less</span>
-                <span id="lifecycleCollapseText">Recolher seções</span>
-            </button>
-        </div>
-        <div id="lifecycleSectionsContent" class="lifecycle-sections-content">
-        <div class="card" style="margin-bottom:18px;">
-            <div class="card-title"><span class="material-symbols-rounded">inventory_2</span> Ciclo de vida dos equipamentos</div>
-            <p style="color:var(--text-secondary);font-size:13px;margin:0;">Registre devoluções, mantenha equipamentos no Estoque TI e faça uma nova entrega sem apagar o histórico dos usuários anteriores.</p>
+            <div class="lifecycle-card-content" id="lifecycleInfoContent"><p style="color:var(--text-secondary);font-size:13px;margin:0;">Registre devoluções, mantenha equipamentos no Estoque TI e faça uma nova entrega sem apagar o histórico dos usuários anteriores.</p>
             <div class="kpi-container" style="margin-top:16px;">
                 <div class="kpi-card"><span class="kpi-title">Máquinas em uso</span><div class="kpi-value" id="kpi-positivo-em-uso">0</div></div>
                 <div class="kpi-card"><span class="kpi-title">Estoque TI</span><div class="kpi-value" id="kpi-positivo-estoque">0</div></div>
                 <div class="kpi-card"><span class="kpi-title">Devoluções registradas</span><div class="kpi-value" id="kpi-positivo-devolucoes">0</div></div>
             </div>
+            </div>
         </div>
-        <div class="card" style="margin-bottom:18px;">
-            <div class="card-title"><span class="material-symbols-rounded">assignment_return</span> Registrar devolução</div>
-            <div class="grid-inputs">
+
+        <div class="card lifecycle-card" style="margin-bottom:18px;">
+            <div class="lifecycle-card-heading">
+                <div class="card-title"><span class="material-symbols-rounded">assignment_return</span> Registrar devolução</div>
+                <button type="button" class="ms-btn ms-btn-secondary lifecycle-card-toggle" data-lifecycle-toggle="lifecycleDevolucaoContent" aria-expanded="true" aria-controls="lifecycleDevolucaoContent">
+                    <span class="material-symbols-rounded" data-toggle-icon>expand_less</span><span data-toggle-label>Recolher</span>
+                </button>
+            </div>
+            <div class="lifecycle-card-content" id="lifecycleDevolucaoContent"><div class="grid-inputs">
                 <div class="input-group"><label for="devolucaoMaquina">Máquina em uso</label><select id="devolucaoMaquina"><option value="">Selecione a máquina...</option></select></div>
                 <div class="input-group"><label for="devolucaoMotivo">Motivo da devolução</label><select id="devolucaoMotivo"><option value="Demissão / desligamento">Demissão / desligamento</option><option value="Troca de equipamento">Troca de equipamento</option><option value="Fim de contrato">Fim de contrato</option><option value="Manutenção">Manutenção</option><option value="Outro">Outro</option></select></div>
                 <div class="input-group"><label for="devolucaoData">Data da devolução</label><input type="date" id="devolucaoData"></div>
                 <div class="input-group"><label for="devolucaoObservacao">Observação (opcional)</label><input type="text" id="devolucaoObservacao" placeholder="Ex.: equipamento recebido com carregador"></div>
             </div>
             <div class="action-container"><button class="ms-btn btn-success" onclick="registrarDevolucaoPositivo()"><span class="material-symbols-rounded">check_circle</span> Confirmar devolução e enviar ao Estoque TI</button></div>
+            </div>
         </div>
-        <div class="card" style="margin-bottom:18px;">
-            <div class="card-title"><span class="material-symbols-rounded">person_add</span> Entregar máquina do Estoque TI</div>
-            <div class="grid-inputs">
+
+        <div class="card lifecycle-card" style="margin-bottom:18px;">
+            <div class="lifecycle-card-heading">
+                <div class="card-title"><span class="material-symbols-rounded">person_add</span> Entregar máquina do Estoque TI</div>
+                <button type="button" class="ms-btn ms-btn-secondary lifecycle-card-toggle" data-lifecycle-toggle="lifecycleEntregaContent" aria-expanded="true" aria-controls="lifecycleEntregaContent">
+                    <span class="material-symbols-rounded" data-toggle-icon>expand_less</span><span data-toggle-label>Recolher</span>
+                </button>
+            </div>
+            <div class="lifecycle-card-content" id="lifecycleEntregaContent"><div class="grid-inputs">
                 <div class="input-group"><label for="estoqueMaquina">Máquina disponível</label><select id="estoqueMaquina"><option value="">Selecione uma máquina do estoque...</option></select></div>
                 <div class="input-group"><label for="estoqueNovoUsuario">Novo colaborador</label><input type="text" id="estoqueNovoUsuario" placeholder="Nome completo do colaborador" autocomplete="off"></div>
                 <div class="input-group"><label for="estoqueNovoSetor">Setor / Departamento</label><input type="text" id="estoqueNovoSetor" placeholder="Setor do colaborador"></div>
                 <div class="input-group"><label for="estoqueDataEntrega">Data da entrega</label><input type="date" id="estoqueDataEntrega"></div>
             </div>
             <div class="action-container"><button class="ms-btn btn-success" onclick="entregarMaquinaEstoquePositivo()"><span class="material-symbols-rounded">send</span> Registrar entrega e colocar em uso</button></div>
+            </div>
         </div>
-        <div class="card" style="margin-bottom:18px;">
-            <div class="card-title"><span class="material-symbols-rounded">add_box</span> Cadastrar máquina manualmente no Estoque TI</div>
-            <p style="color:var(--text-secondary);font-size:13px;margin:0 0 12px;">Use este cadastro para equipamentos que já estão guardados e ainda não aparecem no relatório de trocas.</p>
+
+        <div class="card lifecycle-card" style="margin-bottom:18px;">
+            <div class="lifecycle-card-heading">
+                <div class="card-title"><span class="material-symbols-rounded">add_box</span> Cadastrar máquina manualmente no Estoque TI</div>
+                <button type="button" class="ms-btn ms-btn-secondary lifecycle-card-toggle" data-lifecycle-toggle="lifecycleCadastroContent" aria-expanded="true" aria-controls="lifecycleCadastroContent">
+                    <span class="material-symbols-rounded" data-toggle-icon>expand_less</span><span data-toggle-label>Recolher</span>
+                </button>
+            </div>
+            <div class="lifecycle-card-content" id="lifecycleCadastroContent"><p style="color:var(--text-secondary);font-size:13px;margin:0 0 12px;">Use este cadastro para equipamentos que já estão guardados e ainda não aparecem no relatório de trocas.</p>
             <div class="grid-inputs">
                 <div class="input-group"><label for="estoqueManualModelo">Modelo / Marca</label><input id="estoqueManualModelo" type="text" placeholder="Ex.: Positivo, Dell, Lenovo"></div>
                 <div class="input-group"><label for="estoqueManualSN">SN da máquina</label><input id="estoqueManualSN" type="text" placeholder="Número de série do computador"></div>
@@ -541,8 +556,9 @@
                 <div class="input-group"><label for="estoqueManualSerialVoke">SN Voke</label><input id="estoqueManualSerialVoke" type="text" placeholder="Serial Voke (se houver)"></div>
             </div>
             <div class="action-container"><button class="ms-btn btn-success" onclick="adicionarMaquinaManualEstoque()"><span class="material-symbols-rounded">add</span> Cadastrar no Estoque TI</button></div>
+            </div>
         </div>
-        </div>
+
         <div class="card">
             <div class="card-title"><span class="material-symbols-rounded">devices</span> Máquinas em uso e Estoque TI</div>
             <div class="report-tabs" style="margin-bottom:14px;">
@@ -7556,24 +7572,33 @@ async function entregarMaquinaEstoquePositivo() {
     document.getElementById('estoqueNovoSetor').value='';
     showToast('Máquina entregue e vinculada ao novo colaborador. Histórico preservado.','success');
 }
-function toggleLifecycleSections(forceState) {
-    const content = document.getElementById('lifecycleSectionsContent');
-    const button = document.getElementById('lifecycleCollapseBtn');
-    const icon = document.getElementById('lifecycleCollapseIcon');
-    const label = document.getElementById('lifecycleCollapseText');
+function toggleLifecycleCard(sectionId, forceCollapsed) {
+    const content = document.getElementById(sectionId);
+    const button = document.querySelector('[data-lifecycle-toggle="' + sectionId + '"]');
     if (!content || !button) return;
-    const recolhido = typeof forceState === 'boolean' ? forceState : !content.classList.contains('is-collapsed');
-    content.classList.toggle('is-collapsed', recolhido);
-    button.setAttribute('aria-expanded', String(!recolhido));
-    if (icon) icon.textContent = recolhido ? 'unfold_more' : 'unfold_less';
-    if (label) label.textContent = recolhido ? 'Expandir seções' : 'Recolher seções';
-    try { localStorage.setItem('susteinLifecycleSectionsCollapsed_v1', recolhido ? '1' : '0'); } catch (e) {}
+    const collapsed = typeof forceCollapsed === 'boolean' ? forceCollapsed : !content.classList.contains('is-collapsed');
+    content.classList.toggle('is-collapsed', collapsed);
+    button.setAttribute('aria-expanded', String(!collapsed));
+    const icon = button.querySelector('[data-toggle-icon]');
+    const label = button.querySelector('[data-toggle-label]');
+    if (icon) icon.textContent = collapsed ? 'expand_more' : 'expand_less';
+    if (label) label.textContent = collapsed ? 'Expandir' : 'Recolher';
+    try { localStorage.setItem('sustein_' + sectionId + '_collapsed_v1', collapsed ? '1' : '0'); } catch (e) {}
+}
+function inicializarRecolhimentoLifecycle() {
+    document.querySelectorAll('[data-lifecycle-toggle]').forEach(button => {
+        const id = button.getAttribute('data-lifecycle-toggle');
+        button.addEventListener('click', () => toggleLifecycleCard(id));
+        let collapsed = false;
+        try { collapsed = localStorage.getItem('sustein_' + id + '_collapsed_v1') === '1'; } catch (e) {}
+        toggleLifecycleCard(id, collapsed);
+    });
 }
 
 document.addEventListener('DOMContentLoaded', () => {
     inicializarControleMaquinasPositivo();
     atualizarControleMaquinasPositivo();
-    try { toggleLifecycleSections(localStorage.getItem('susteinLifecycleSectionsCollapsed_v1') === '1'); } catch (e) { toggleLifecycleSections(false); }
+    inicializarRecolhimentoLifecycle();
 });
 </script>
 
@@ -7647,17 +7672,15 @@ document.addEventListener('DOMContentLoaded', () => {
 @media(prefers-reduced-motion:reduce){.machine-dialog-backdrop,.machine-dialog{animation:none}.machine-icon-btn,.machine-btn{transition:none}}
 
 <style id="lifecycle-sections-collapse">
-.lifecycle-collapse-toolbar{display:flex;align-items:center;justify-content:space-between;gap:14px;padding:14px 16px;margin:0 0 14px;border:1px solid var(--border-color);border-radius:14px;background:var(--card-bg);box-shadow:0 3px 12px rgba(15,23,42,.04)}
-.lifecycle-collapse-copy{display:flex;align-items:center;gap:11px;min-width:0}
-.lifecycle-collapse-copy>.material-symbols-rounded{display:grid;place-items:center;width:38px;height:38px;border-radius:12px;background:rgba(13,148,136,.11);color:#0d9488;font-size:21px;flex:0 0 auto}
-.lifecycle-collapse-copy>div{display:flex;flex-direction:column;gap:3px}
-.lifecycle-collapse-copy strong{font-size:13px;color:var(--text-primary)}
-.lifecycle-collapse-copy small{font-size:11px;color:var(--text-secondary)}
-.lifecycle-collapse-toolbar button{display:inline-flex;align-items:center;justify-content:center;gap:7px;white-space:nowrap;flex:0 0 auto}
-.lifecycle-sections-content{max-height:2600px;opacity:1;overflow:hidden;transition:max-height .28s ease,opacity .2s ease}
-.lifecycle-sections-content.is-collapsed{max-height:0;opacity:0;pointer-events:none}
-@media(max-width:560px){.lifecycle-collapse-toolbar{align-items:flex-start;flex-direction:column}.lifecycle-collapse-toolbar button{width:100%}}
-@media(prefers-reduced-motion:reduce){.lifecycle-sections-content{transition:none}}
+.lifecycle-card-heading{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:12px}
+.lifecycle-card-heading .card-title{margin:0;min-width:0}
+.lifecycle-card-toggle{display:inline-flex;align-items:center;justify-content:center;gap:5px;flex:0 0 auto;white-space:nowrap;padding:7px 11px!important;font-size:12px}
+.lifecycle-card-toggle .material-symbols-rounded{font-size:19px}
+.lifecycle-card-content{max-height:900px;opacity:1;overflow:hidden;transition:max-height .26s ease,opacity .2s ease}
+.lifecycle-card-content.is-collapsed{max-height:0;opacity:0;pointer-events:none}
+.lifecycle-card{overflow:hidden}
+@media(max-width:560px){.lifecycle-card-heading{align-items:flex-start}.lifecycle-card-toggle{padding:6px 9px!important}}
+@media(prefers-reduced-motion:reduce){.lifecycle-card-content{transition:none}}
 </style>
 </style>
 </body>
