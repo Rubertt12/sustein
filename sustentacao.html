@@ -6994,6 +6994,32 @@ function inicializarControleMaquinasPositivo() {
     ['devolucaoData','estoqueDataEntrega'].forEach(id => { const el=document.getElementById(id); if(el && !el.value) el.value=hoje; });
 }
 const CENTRO_CUSTO_SETOR_KEY = 'susteinCentroCustoPorSetor_v1';
+const CENTRO_CUSTO_MAQUINA_KEY = 'susteinCentroCustoPorMaquina_v1';
+function chavePersistenciaCentroCustoMaquina(maquina) {
+    if (maquina?.chaveOrigem) return 'ORIGEM:' + String(maquina.chaveOrigem);
+    const norm = v => String(v || '').normalize('NFD').replace(/[\\u0300-\\u036f]/g,'').trim().toUpperCase();
+    const identificador = maquina?.serialMaquina || maquina?.placaVoke || maquina?.serialVoke;
+    if (identificador) return 'ATIVO:' + norm(identificador);
+    return 'REG:' + [maquina?.usuarioAtual,maquina?.setor,maquina?.modelo,maquina?.id].map(norm).join('|');
+}
+function obterCentrosCustoIndividuaisPersistidos() {
+    try { const v=JSON.parse(localStorage.getItem(CENTRO_CUSTO_MAQUINA_KEY)||'{}'); return v&&typeof v==='object'&&!Array.isArray(v)?v:{}; }
+    catch(e){ return {}; }
+}
+function persistirCentroCustoIndividual(maquina, centroCusto) {
+    const chave=chavePersistenciaCentroCustoMaquina(maquina);
+    if(!chave)return;
+    const mapa=obterCentrosCustoIndividuaisPersistidos();
+    mapa[chave]=String(centroCusto||'').trim().toLocaleUpperCase('pt-BR');
+    localStorage.setItem(CENTRO_CUSTO_MAQUINA_KEY,JSON.stringify(mapa));
+}
+function reaplicarCentrosCustoIndividuaisPersistidos() {
+    const mapa=obterCentrosCustoIndividuaisPersistidos();
+    controleMaquinasPositivo.forEach(maquina=>{
+        const chave=chavePersistenciaCentroCustoMaquina(maquina);
+        if(Object.prototype.hasOwnProperty.call(mapa,chave)) maquina.centroCusto=mapa[chave];
+    });
+}
 function normalizarSetorCentroCusto(valor) {
     return String(valor || '').normalize('NFD').replace(/[\u0300-\u036f]/g,'')
         .trim().replace(/\s+/g,' ').toLocaleUpperCase('pt-BR');
@@ -7119,6 +7145,11 @@ function sincronizarMaquinasPositivoDoHistorico() {
 
         // Relatório atualiza os campos cadastrais sempre; movimentações locais continuam intactas.
         maquina.chaveOrigem = chaveOrigem;
+        // O CC escolhido manualmente tem prioridade sobre dados reconstruídos pelo relatório.
+        const ccIndividual = obterCentrosCustoIndividuaisPersistidos();
+        if (Object.prototype.hasOwnProperty.call(ccIndividual, 'ORIGEM:' + String(chaveOrigem))) {
+            maquina.centroCusto = ccIndividual['ORIGEM:' + String(chaveOrigem)];
+        }
         maquina.origemRelatorio = true;
         maquina.tipoEquipamento = ehPositivo ? 'POSITIVO' : 'VOKE';
         maquina.modelo = modelo;
@@ -7141,6 +7172,7 @@ function sincronizarMaquinasPositivoDoHistorico() {
     // Reaplica o cadastro persistente por setor após cada sincronização do relatório.
     // Assim, a planilha não apaga o CC e novos equipamentos do mesmo setor já o recebem.
     aplicarCentrosCustoPorSetor();
+    reaplicarCentrosCustoIndividuaisPersistidos();
     if (adicionadas || atualizadas || Object.keys(obterCentrosCustoPorSetor()).length) salvarControleMaquinasPositivo();
     return adicionadas;
 }
@@ -7280,6 +7312,7 @@ function editarMaquinaControlePositivo(idOuRegistro) {
         maquina.setor=setor;
         // Centro de custo é individual; o setor apenas oferece opções compartilhadas.
         maquina.centroCusto=centroCusto;
+        persistirCentroCustoIndividual(maquina,centroCusto);
         if(setor&&centroCusto)cadastrarOpcaoCentroCusto(setor,centroCusto);
         maquina.historico=maquina.historico||[];
         maquina.historico.push({tipo:'EDICAO_CADASTRO',usuario:colaborador,setor,dataHora:new Date().toISOString().slice(0,10),observacao:'Cadastro do equipamento editado manualmente.'});
