@@ -387,6 +387,7 @@
                 <div class="report-tabs">
                     <button id="tab-computadores" class="report-tab-btn active" onclick="showReportTab('computadores')">Trocas de Computadores</button>
                     <button id="tab-monitores" class="report-tab-btn" onclick="showReportTab('monitores')">Trocas de Monitores</button>
+                    <button id="tab-inventario" class="report-tab-btn" onclick="showReportTab('inventario')">Inventário Importado</button>
                 </div>
                 <div class="toolbar-row">
                     <input type="text" id="filtroRelatorio" placeholder="Pesquisar no relatório (Usuário, Placa, Serial...)" oninput="filtrarRelatorio()">
@@ -426,6 +427,19 @@
                 </div>
                 <div id="gridContainer" class="grid-view-container" style="display: none;">
                     <!-- Os cartões da grade serão inseridos aqui -->
+                </div>
+            </div>
+            <div id="relatorioContainerInventario" class="report-body" style="display:none;">
+                <div class="table-container">
+                    <table id="tabelaInventarioImportado">
+                        <thead><tr>
+                            <th>Usuário</th><th>Placa Voke</th><th>Serial Voke</th><th>Positivo</th><th>Setor</th><th>Origem</th>
+                        </tr></thead>
+                        <tbody></tbody>
+                    </table>
+                </div>
+                <div id="emptyInventarioImportado" class="empty-state-box" style="display:none;padding:40px;">
+                    <p>Nenhum equipamento importado encontrado.</p>
                 </div>
             </div>
             <div id="relatorioContainerMonitores" class="report-body" style="display: none;">
@@ -2417,17 +2431,53 @@
         }
     }
 
+    let inventarioImportadoRelatorioCache = [];
+
+    async function carregarInventarioImportadoRelatorio() {
+        const tbody = document.querySelector("#tabelaInventarioImportado tbody");
+        const vazio = document.getElementById("emptyInventarioImportado");
+        if (!tbody || !vazio) return;
+        try {
+            inventarioImportadoRelatorioCache = await db.ativosImportados.toArray();
+            const termo = String(document.getElementById("filtroRelatorio")?.value || "").trim().toUpperCase();
+            const registros = inventarioImportadoRelatorioCache.filter(item => {
+                const texto = Object.values(item || {}).join(" ").toUpperCase();
+                return !termo || texto.includes(termo);
+            });
+            tbody.innerHTML = registros.map(item => {
+                const usuario = item[vokeKeys.usuario] || item.Usuario || item.USUARIO || item.NOME || "";
+                const placa = item[vokeKeys.placa] || item["PLACA VOKE"] || item.PLACA || "";
+                const serial = item[vokeKeys.serial] || item["SERIAL VOKE"] || item.SERIAL || "";
+                const positivoKey = localizarColunaImportacao(Object.keys(item || {}), ["POSITIVO","NOME POSITIVO","PLACA POSITIVO"]) || "Positivo";
+                const setorKey = localizarColunaImportacao(Object.keys(item || {}), ["SETOR","DEPARTAMENTO"]) || "Setor";
+                const positivo = item[positivoKey] || "";
+                const setor = item[setorKey] || "";
+                return "<tr>" +
+                    [usuario,placa,serial,positivo,setor,"Importação manual"].map(valor => "<td>"+escaparHtmlImportacao(valor)+"</td>").join("") +
+                    "</tr>";
+            }).join("");
+            vazio.style.display = registros.length ? "none" : "flex";
+        } catch (erro) {
+            console.error("Erro ao atualizar relatório do inventário importado:", erro);
+            tbody.innerHTML = "";
+            vazio.style.display = "flex";
+        }
+    }
+
     function showReportTab(tabName) {
         reportTabAtual = tabName;
-        // Toggle active class on buttons
         document.getElementById('tab-computadores').classList.toggle('active', tabName === 'computadores');
         document.getElementById('tab-monitores').classList.toggle('active', tabName === 'monitores');
-
-        // Toggle visibility of containers
+        document.getElementById('tab-inventario').classList.toggle('active', tabName === 'inventario');
         document.getElementById('relatorioContainerComputadores').style.display = tabName === 'computadores' ? 'block' : 'none';
         document.getElementById('relatorioContainerMonitores').style.display = tabName === 'monitores' ? 'block' : 'none';
-
-        filtrarRelatorio(); // Reseta a página e aplica o filtro atual à nova aba
+        document.getElementById('relatorioContainerInventario').style.display = tabName === 'inventario' ? 'block' : 'none';
+        if (tabName === 'inventario') {
+            paginaAtual = 1;
+            carregarInventarioImportadoRelatorio();
+        } else {
+            filtrarRelatorio();
+        }
     }
 
     // --- RECOLHER / EXPANDIR CARDS INDIVIDUAIS DA DASHBOARD ---
@@ -4507,6 +4557,10 @@
     function filtrarRelatorio() {
         termoBuscaRelatorio = document.getElementById("filtroRelatorio").value.trim().toUpperCase();
         paginaAtual = 1;
+        if (reportTabAtual === 'inventario') {
+            carregarInventarioImportadoRelatorio();
+            return;
+        }
         atualizarVisualizacaoRelatorio();
     }
 
@@ -6484,7 +6538,8 @@ async function confirmarImportacaoInventario() {
         importacaoInventarioPendente = [];
         document.getElementById('preview-import-inventario').style.display = 'none';
         document.getElementById('uploadInventarioMassa').value = '';
-        if (typeof showToast === 'function') showToast(finais.length + ' ativo(s) importado(s) com sucesso!', 'success');
+        if (typeof carregarInventarioImportadoRelatorio === 'function') await carregarInventarioImportadoRelatorio();
+        if (typeof showToast === 'function') showToast(finais.length + ' ativo(s) importado(s) com sucesso! Relatório atualizado.', 'success');
     } catch (erro) {
         console.error('Falha ao gravar inventário importado:', erro);
         mensagem.textContent = 'Falha ao gravar os registros: ' + (erro.message || 'erro inesperado');
