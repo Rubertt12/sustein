@@ -538,7 +538,15 @@
                 <button id="tab-positivo-estoque" class="report-tab-btn" onclick="alternarListaMaquinasPositivo('estoque')">Estoque TI</button>
                 <button id="tab-positivo-historico" class="report-tab-btn" onclick="alternarListaMaquinasPositivo('historico')">Histórico de movimentações</button>
             </div>
-            <div id="buscaMaquinasControleWrap" style="margin:10px 0 14px;"><input id="buscaMaquinasControle" type="search" placeholder="Buscar por modelo, SN, placa, colaborador, setor ou centro de custo..." aria-label="Buscar máquina" style="width:100%;max-width:560px;min-height:44px;padding:10px 14px;border:1px solid var(--border-color,#cbd5e1);border-radius:10px;font-size:15px;box-sizing:border-box;"></div>
+            <div id="buscaMaquinasControleWrap" style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin:10px 0 14px;">
+                <input id="buscaMaquinasControle" type="search" placeholder="Buscar por modelo, SN, placa, colaborador, setor ou centro de custo..." aria-label="Buscar máquina" style="flex:1 1 280px;width:100%;max-width:560px;min-height:44px;padding:10px 14px;border:1px solid var(--border-color,#cbd5e1);border-radius:10px;font-size:15px;box-sizing:border-box;">
+                <select id="filtroFabricanteMaquinas" aria-label="Filtrar fabricante" style="flex:0 1 190px;min-width:170px;min-height:44px;padding:10px 12px;border:1px solid var(--border-color,#cbd5e1);border-radius:10px;font-size:14px;background:var(--card-bg,#fff);color:var(--text-color,inherit);">
+                    <option value="TODAS">Todas as marcas</option>
+                    <option value="POSITIVO">Positivo</option>
+                    <option value="DELL">Dell</option>
+                    <option value="LENOVO">Lenovo</option>
+                </select>
+            </div>
             <div class="table-container" style="overflow-x:auto;">
                 <table id="tabelaControlePositivo" style="width:100%;">
                     <thead id="theadControlePositivo"></thead><tbody id="tbodyControlePositivo"></tbody>
@@ -7285,8 +7293,11 @@ function atualizarControleMaquinasPositivo() {
     const opt = (lista, label) => '<option value="">'+label+'</option>'+lista.map(m => '<option value="'+escaparControlePositivo(m.id)+'">'+escaparControlePositivo(descricao(m))+'</option>').join('');
     selectDevolucao.innerHTML = opt(emUso,'Selecione a máquina em uso...');
     selectEstoque.innerHTML = opt(estoque,'Selecione uma máquina do estoque...');
+    const resetarPaginaEFiltros=()=>{ paginasControlePositivo[abaControlePositivoAtual==='estoque'?'estoque':'uso']=1; renderizarListaControlePositivo(); };
     const busca=document.getElementById('buscaMaquinasControle');
-    if(busca && !busca.dataset.bound){ busca.dataset.bound='1'; busca.addEventListener('input',()=>{ paginasControlePositivo[abaControlePositivoAtual==='estoque'?'estoque':'uso']=1; renderizarListaControlePositivo(); }); }
+    if(busca && !busca.dataset.bound){ busca.dataset.bound='1'; busca.addEventListener('input',resetarPaginaEFiltros); }
+    const filtroFabricante=document.getElementById('filtroFabricanteMaquinas');
+    if(filtroFabricante && !filtroFabricante.dataset.bound){ filtroFabricante.dataset.bound='1'; filtroFabricante.addEventListener('change',resetarPaginaEFiltros); }
     renderizarListaControlePositivo();
 }
 function alternarListaMaquinasPositivo(aba) {
@@ -7329,7 +7340,16 @@ function renderizarListaControlePositivo() {
             const setorNormalizado = normalizarBuscaMaquina(m.setor);
             return termoNormalizado === 'TI' && /TECNOLOGIA.*INFORMACAO/.test(setorNormalizado);
         };
-        const lista=controleMaquinasPositivo.filter(m=>m.status===status && !maquinaEstaExcluidaRelatorio(m) && correspondeBuscaMaquina(m));
+        const filtroFabricante=document.getElementById('filtroFabricanteMaquinas');
+        const fabricanteSelecionado=filtroFabricante ? filtroFabricante.value : 'TODAS';
+        const identificarFabricante=m=>{
+            const dados=[m.fabricante,m.marca,m.modelo,m.maquinaPositivo,m.tipo].filter(Boolean).join(' ').normalize('NFD').replace(/[\\u0300-\\u036f]/g,'').toUpperCase();
+            if(/POSITIVO/.test(dados)) return 'POSITIVO';
+            if(/DELL|LATITUDE|OPTIPLEX|PRECISION|VOSTRO|INSPIRON|XPS/.test(dados)) return 'DELL';
+            if(/LENOVO|THINKPAD|THINKCENTRE|THINKBOOK|IDEAPAD|THINKSTATION/.test(dados)) return 'LENOVO';
+            return 'OUTROS';
+        };
+        const lista=controleMaquinasPositivo.filter(m=>m.status===status && !maquinaEstaExcluidaRelatorio(m) && correspondeBuscaMaquina(m) && (fabricanteSelecionado==='TODAS' || identificarFabricante(m)===fabricanteSelecionado));
         const chavePagina = abaControlePositivoAtual === 'estoque' ? 'estoque' : 'uso';
         const totalPaginas = Math.max(1, Math.ceil(lista.length / PAGINACAO_MAQUINAS_POR_PAGINA));
         paginasControlePositivo[chavePagina] = Math.min(Math.max(1, paginasControlePositivo[chavePagina] || 1), totalPaginas);
