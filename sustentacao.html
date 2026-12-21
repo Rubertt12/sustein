@@ -5594,6 +5594,8 @@
         const ids = [troca?.serialMaquina, troca?.maquinaPositivo, troca?.placaVoke, troca?.serialVoke]
             .map(norm).filter(v => v && !['-','S/N','SN','N/A','N/D'].includes(v));
         let candidatas = (Array.isArray(controleMaquinasPositivo) ? controleMaquinasPositivo : [])
+            .filter(m => troca?.chaveOrigem && String(m?.chaveOrigem || '') === String(troca.chaveOrigem));
+        if (!candidatas.length) candidatas = (Array.isArray(controleMaquinasPositivo) ? controleMaquinasPositivo : [])
             .filter(m => {
                 const idsMaquina = [m?.serialMaquina,m?.maquinaPositivo,m?.placaVoke,m?.serialVoke].map(norm);
                 return ids.some(id => idsMaquina.includes(id));
@@ -7223,6 +7225,10 @@ function sincronizarMaquinasPositivoDoHistorico() {
         if (Object.prototype.hasOwnProperty.call(ccIndividual, 'ORIGEM:' + String(chaveOrigem))) {
             maquina.centroCusto = ccIndividual['ORIGEM:' + String(chaveOrigem)];
         }
+        // Mantém a chave estável e o CC no próprio registro do relatório.
+        // Assim a exportação grava o valor mesmo após editar os identificadores do ativo.
+        t.chaveOrigem = chaveOrigem;
+        if (String(maquina.centroCusto || '').trim()) t.centroCusto = String(maquina.centroCusto).trim().toLocaleUpperCase('pt-BR');
         maquina.origemRelatorio = true;
         maquina.tipoEquipamento = ehPositivo ? 'POSITIVO' : 'VOKE';
         maquina.modelo = modelo;
