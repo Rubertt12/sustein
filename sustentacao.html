@@ -392,7 +392,7 @@
                 <div class="report-tabs">
                     <button id="tab-computadores" class="report-tab-btn active" onclick="showReportTab('computadores')">Trocas de Computadores</button>
                     <button id="tab-monitores" class="report-tab-btn" onclick="showReportTab('monitores')">Trocas de Monitores</button>
-                    <button id="tab-inventario" class="report-tab-btn" onclick="showReportTab('inventario')">Inventário Importado</button>
+                    <button id="tab-inventario" class="report-tab-btn" style="display:none" onclick="showReportTab('inventario')">Inventário Importado</button>
                 </div>
                 <div class="toolbar-row">
                     <input type="text" id="filtroRelatorio" placeholder="Pesquisar no relatório (Usuário, Placa, Serial...)" oninput="filtrarRelatorio()">
@@ -4768,11 +4768,7 @@
                     <p><strong>Setor:</strong> ${troca.setor}</p>
                     <p class="grid-card-datetime"><strong>Data:</strong> ${troca.dataHora || '-'}</p>
                 </div>
-                <div class="action-buttons">
-                    <button class="btn-icon btn-copy" onclick="copiarDadosTroca(${indexOriginal})" title="Copiar Dados"><span class="material-symbols-rounded">content_copy</span></button>
-                    <button class="btn-icon btn-editar" onclick="editarTroca(${indexOriginal})" title="Editar Troca"><span class="material-symbols-rounded">edit</span></button>
-                    <button class="btn-icon btn-remover" onclick="removerTroca(${indexOriginal})" title="Remover Troca"><span class="material-symbols-rounded">delete</span></button>
-                </div>
+                ${troca.__importado ? '<div class="grid-card-datetime"><span class="badge badge-info">Importado</span></div>' : '<div class="action-buttons"><button class="btn-icon btn-copy" onclick="copiarDadosTroca(' + indexOriginal + ')" title="Copiar Dados"><span class="material-symbols-rounded">content_copy</span></button><button class="btn-icon btn-editar" onclick="editarTroca(' + indexOriginal + ')" title="Editar Troca"><span class="material-symbols-rounded">edit</span></button><button class="btn-icon btn-remover" onclick="removerTroca(' + indexOriginal + ')" title="Remover Troca"><span class="material-symbols-rounded">delete</span></button></div>'}
             `;
             gridContainer.appendChild(card);
         });
