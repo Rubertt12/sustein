@@ -4841,3 +4841,114 @@ body.dark-mode .custom-preset-swatches i[style*="#ffffff"] {
 /* Scrollbars e seleção coerentes com o fundo escuro. */
 body.dark-mode ::selection { background: #365879; color: #ffffff; }
 body.dark-mode * { scrollbar-color: #40536b #111c2e; }
+
+
+/* SUSTEIN — acabamento do tema escuro: superfícies residuais e componentes internos. */
+body.dark-mode {
+  color-scheme: dark !important;
+  --input-bg: #172338;
+  --item-hover: #1b2a40;
+  --ms-blue-light: #203650;
+}
+body.dark-mode .resultado,
+body.dark-mode .resultado .item,
+body.dark-mode .resultado .action-container,
+body.dark-mode .fila-lista,
+body.dark-mode .fila-lista > *,
+body.dark-mode .activity-feed-list > li,
+body.dark-mode .activity-feed-list .activity-item,
+body.dark-mode .empty-state,
+body.dark-mode .empty-state-box,
+body.dark-mode .table-wrapper,
+body.dark-mode .table-scroll,
+body.dark-mode .table-responsive,
+body.dark-mode .report-content,
+body.dark-mode .report-section,
+body.dark-mode .filter-section,
+body.dark-mode .filter-container,
+body.dark-mode .search-results,
+body.dark-mode .search-result-item,
+body.dark-mode .suggestions-container,
+body.dark-mode .suggestions-list,
+body.dark-mode .suggestions-list li,
+body.dark-mode .dropdown-menu,
+body.dark-mode .dropdown-content,
+body.dark-mode .popover,
+body.dark-mode .tooltip,
+body.dark-mode .accordion-content,
+body.dark-mode .tab-content,
+body.dark-mode .pagination,
+body.dark-mode .machine-dialog,
+body.dark-mode .machine-dialog-asset,
+body.dark-mode .machine-dialog-summary,
+body.dark-mode .machine-form-section,
+body.dark-mode .lifecycle-card,
+body.dark-mode .lifecycle-card-content {
+  background-color: #111c2e !important;
+  color: #e8eef7 !important;
+  border-color: #29384d !important;
+}
+body.dark-mode .resultado .label,
+body.dark-mode .resultado strong,
+body.dark-mode .activity-feed-list strong,
+body.dark-mode .activity-feed-list b,
+body.dark-mode .machine-dialog strong,
+body.dark-mode .machine-dialog label,
+body.dark-mode .lifecycle-card label {
+  color: #e8eef7 !important;
+}
+body.dark-mode .resultado .item span:not(.label),
+body.dark-mode .activity-feed-list small,
+body.dark-mode .activity-feed-list time,
+body.dark-mode .machine-dialog small,
+body.dark-mode .machine-dialog p {
+  color: #a8b6c9 !important;
+}
+body.dark-mode .card,
+body.dark-mode .card > .card-title,
+body.dark-mode .card .card-body,
+body.dark-mode .card .card-content,
+body.dark-mode .lifecycle-card .card-title {
+  background-color: #111c2e !important;
+}
+body.dark-mode .chart-container,
+body.dark-mode [id*="chart-container"],
+body.dark-mode .activity-feed-list,
+body.dark-mode .fila-lista,
+body.dark-mode .table-wrapper,
+body.dark-mode .table-scroll {
+  background: transparent !important;
+}
+body.dark-mode input,
+body.dark-mode select,
+body.dark-mode textarea,
+body.dark-mode option {
+  color-scheme: dark !important;
+}
+/* Sobrescreve fundos brancos definidos diretamente no HTML por componentes dinâmicos. */
+body.dark-mode [style*="background:#fff"],
+body.dark-mode [style*="background: #fff"],
+body.dark-mode [style*="background-color:#fff"],
+body.dark-mode [style*="background-color: #fff"],
+body.dark-mode [style*="background:white"],
+body.dark-mode [style*="background: white"],
+body.dark-mode [style*="background-color:white"],
+body.dark-mode [style*="background-color: white"],
+body.dark-mode [style*="background: rgb(255"],
+body.dark-mode [style*="background-color: rgb(255"] {
+  background-color: #111c2e !important;
+  color: #e8eef7 !important;
+  border-color: #29384d !important;
+}
+body.dark-mode .badge,
+body.dark-mode .status-badge,
+body.dark-mode .machine-status-pill {
+  color: inherit;
+}
+body.dark-mode .machine-dialog input,
+body.dark-mode .machine-dialog select,
+body.dark-mode .machine-dialog textarea {
+  background: #172338 !important;
+  color: #e8eef7 !important;
+  border-color: #34445b !important;
+}
