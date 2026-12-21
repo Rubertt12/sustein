@@ -5228,6 +5228,11 @@
                 return null;
             };
 
+            // Importa a tabela persistente de centros de custo por setor, quando existir.
+            if (typeof importarCentrosCustoDaPlanilha === 'function') {
+                importarCentrosCustoDaPlanilha(workbook);
+            }
+
             const lerTabela = nomeAba => {
                 if (!nomeAba) return { headers: [], rows: [] };
                 const raw = XLSX.utils.sheet_to_json(workbook.Sheets[nomeAba], { header: 1, defval: '', raw: false });
@@ -5632,6 +5637,13 @@
             'Agendamentos Monitores'
         );
 
+        // Aba mestre: um centro de custo por setor, reutilizado por todas as máquinas.
+        criarAba(
+            ['Setor','Centro de custo'],
+            obterLinhasCentrosCustoParaPlanilha(),
+            'Centro de Custo por Setor'
+        );
+
         try {
             const savedOperationalConfig = await db.appState.get('operationalFileConfig');
             const exportFilename = 'Relatorio_Sustentacao.xlsx';
@@ -6002,6 +6014,12 @@
             const wsFilaMonitores = XLSX.utils.json_to_sheet(dadosExportFilaMonitores);
             XLSX.utils.book_append_sheet(wb, wsFilaMonitores, "Agendamentos Monitores");
         }
+
+        const wsCentrosCusto = XLSX.utils.aoa_to_sheet([
+            ['Setor','Centro de custo'],
+            ...obterLinhasCentrosCustoParaPlanilha()
+        ]);
+        XLSX.utils.book_append_sheet(wb, wsCentrosCusto, 'Centro de Custo por Setor');
 
         if (wb.SheetNames.length === 0) { return showInfoModal('<span class="material-symbols-rounded">info</span> Exportação Vazia', "Não há dados (nem trocas, nem agendamentos) para exportar!"); }
 
@@ -6986,6 +7004,38 @@ function aplicarCentrosCustoPorSetor() {
         }
     });
 }
+
+function obterLinhasCentrosCustoParaPlanilha() {
+    const mapa = obterCentrosCustoPorSetor();
+    return Object.entries(mapa)
+        .filter(([setor, centroCusto]) => setor && String(centroCusto || '').trim())
+        .sort(([a],[b]) => a.localeCompare(b, 'pt-BR'))
+        .map(([setor, centroCusto]) => [setor, String(centroCusto).trim()]);
+}
+function importarCentrosCustoDaPlanilha(workbook) {
+    const normalizar = valor => String(valor || '').normalize('NFD')
+        .replace(/[\\u0300-\\u036f]/g,'').trim().toLocaleUpperCase('pt-BR');
+    const nomeAba = workbook.SheetNames.find(nome =>
+        ['CENTRO DE CUSTO POR SETOR','CENTROS DE CUSTO'].includes(normalizar(nome))
+    );
+    if (!nomeAba) return false;
+    const linhas = XLSX.utils.sheet_to_json(workbook.Sheets[nomeAba], {header:1, defval:'', raw:false});
+    if (!linhas.length) return false;
+    const cabecalhos = linhas[0].map(normalizar);
+    const idxSetor = cabecalhos.findIndex(v => v === 'SETOR' || v === 'DEPARTAMENTO');
+    const idxCentro = cabecalhos.findIndex(v => v.includes('CENTRO') && v.includes('CUSTO'));
+    if (idxSetor < 0 || idxCentro < 0) return false;
+    const mapa = {};
+    linhas.slice(1).forEach(linha => {
+        const setor = normalizar(linha[idxSetor]);
+        const centro = String(linha[idxCentro] || '').trim().toLocaleUpperCase('pt-BR');
+        if (setor && centro) mapa[setor] = centro;
+    });
+    localStorage.setItem(CENTRO_CUSTO_SETOR_KEY, JSON.stringify(mapa));
+    aplicarCentrosCustoPorSetor();
+    salvarControleMaquinasPositivo();
+    return true;
+}
 function sincronizarMaquinasPositivoDoHistorico() {
     // O relatório é a fonte dos dados cadastrais; cada linha concluída é sincronizada.
     const origem = Array.isArray(trocasRealizadas) ? trocasRealizadas : [];
@@ -7234,7 +7284,18 @@ function editarMaquinaControlePositivo(idOuRegistro) {
         renderizarListaControlePositivo();
         atualizarControleMaquinasPositivo();
         fechar();
-        showToast('Dados da máquina atualizados.','success');
+        // Persiste também na aba Centro de Custo por Setor do Relatório Sustentação.
+        autoSaveReport().then(relatorioSalvo => {
+            showToast(
+                relatorioSalvo
+                    ? 'Centro de custo atualizado para o setor e gravado no Relatório Sustentação.'
+                    : 'Centro de custo salvo neste navegador. Sincronize o Relatório Sustentação para gravar a nova aba.',
+                relatorioSalvo ? 'success' : 'warning'
+            );
+        }).catch(erro => {
+            console.error('Falha ao atualizar a aba Centro de Custo por Setor:', erro);
+            showToast('Centro de custo salvo localmente, mas não foi possível atualizar o Excel.','warning');
+        });
     });
 }
 window.editarMaquinaControlePositivo = editarMaquinaControlePositivo;
