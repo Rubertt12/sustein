@@ -6936,9 +6936,8 @@ function inicializarControleMaquinasPositivo() {
     ['devolucaoData','estoqueDataEntrega'].forEach(id => { const el=document.getElementById(id); if(el && !el.value) el.value=hoje; });
 }
 function sincronizarMaquinasPositivoDoHistorico() {
-    const origem = typeof obterRegistrosComputadoresRelatorio === 'function'
-        ? obterRegistrosComputadoresRelatorio()
-        : (Array.isArray(trocasRealizadas) ? trocasRealizadas : []);
+    // Fonte única: registros efetivos da aba Relatório > Computadores.
+    const origem = Array.isArray(trocasRealizadas) ? trocasRealizadas : [];
     const normalizarValor = valor => String(valor ?? '').trim();
     const obter = (registro, chaves) => {
         for (const chave of chaves) {
@@ -6968,9 +6967,10 @@ function sincronizarMaquinasPositivoDoHistorico() {
     ).normalize('NFD').replace(/[\u0300-\u036f]/g,'').toUpperCase();
     let adicionadas = 0;
     origem.filter(t => {
-        if (t.__importado) return false;
         const status = statusNormalizado(t);
-        return (/TROCA/.test(status) && /(EFETUADA|REALIZADA|CONCLUIDA|CONCLUIDO)/.test(status)) || ['EFETUADA','REALIZADA','CONCLUIDA','CONCLUIDO'].includes(status);
+        return status.includes('TROCA EFETUADA') ||
+            status.includes('TROCA REALIZADA') ||
+            status === 'EFETUADA' || status === 'REALIZADA';
     }).forEach((t, indiceOrigem) => {
         let nomePositivo = obter(t, ['maquinaPositivo','Positivo','nomePositivo']);
         let serialMaquina = obter(t, ['serialMaquina','serialPositivo','snPositivo','serialMaquinaPositivo','snMaquina','numeroSeriePositivo','SN da máquina','SN Máquina']);
