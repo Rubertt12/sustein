@@ -5111,7 +5111,10 @@
                         status: String(o[cStatus] || 'TROCA EFETUADA'),
                         dataHora: o[cDataHora] || ''
                     };
-                }).filter(t => t.usuario !== 'DESCONHECIDO' && (t.dataHora || String(t.status || '').toUpperCase().includes('IMPORTADO')));
+                }).filter(t => {
+                    const ehInventarioImportado = String(t.status || '').toUpperCase().includes('IMPORTADO');
+                    return (ehInventarioImportado || t.usuario !== 'DESCONHECIDO') && (ehInventarioImportado || t.dataHora);
+                });
                 tempTrocasRealizadas.sort((a,b) => (parseDataHora(b.dataHora)||0) - (parseDataHora(a.dataHora)||0));
                 trocasImportadas = tempTrocasRealizadas.length;
             }
