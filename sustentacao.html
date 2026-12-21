@@ -5296,6 +5296,7 @@
                 const cModelo = acharColuna(headers, ['Modelo do equipamento', 'Modelo da máquina', 'Modelo da maquina', 'Modelo Equipamento', 'Descrição Modelo', 'Modelo / Máquina', 'Modelo Máquina', 'Marca', 'Modelo']);
                 const cSerialMaquina = acharColuna(headers, ['SN da máquina', 'SN Máquina', 'Serial Positivo', 'SN Positivo', 'Serial da Máquina', 'Número de Série Positivo', 'Número de Série da Máquina', 'Número de Série', 'Serial Máquina', 'Serial do equipamento', 'Service Tag']);
                 const cSetor = acharColuna(headers, ['Setor do colaborador', 'Departamento do colaborador', 'Setor', 'Departamento', 'Área', 'Area']);
+                const cCentroCusto = acharColuna(headers, ['Centro de custo', 'Centro Custo', 'Centro de Custo do Colaborador', 'CC']);
                 const cStatus = acharColuna(headers, ['Status da Troca', 'Situação da Troca', 'Status da Máquina', 'Status do atendimento', 'Resultado da Troca', 'Situação do equipamento', 'Resultado', 'Status', 'Situação']);
                 const cDataHora = acharColuna(headers, ['Data/Hora', 'Data Hora', 'Data']);
 
@@ -5313,6 +5314,7 @@
                         modelo: serialPositivoDetectado ? 'Positivo' : (cModelo ? String(o[cModelo] || '') : ''),
                         serialMaquina: serialPositivoDetectado || valorSerial,
                         setor: String(o[cSetor] || '-').toUpperCase(),
+                        centroCusto: String(cCentroCusto ? (o[cCentroCusto] || '') : '').trim().toUpperCase(),
                         status: String(o[cStatus] || 'TROCA EFETUADA'),
                         dataHora: o[cDataHora] || ''
                     };
@@ -5601,7 +5603,7 @@
         const inventarioParaRelatorio = await db.ativosImportados.toArray();
         const linhasComputadores = trocasRealizadas.map(t => [
             t.usuario, t.placaVoke, t.serialVoke, t.maquinaPositivo, t.setor,
-            t.status || 'TROCA EFETUADA', t.dataHora
+            t.status || 'TROCA EFETUADA', t.dataHora, t.centroCusto || ''
         ]);
         // Tudo que está nesta tabela já passou pela validação e foi gravado em
         // ativosImportados. Não deduplicar novamente contra trocasRealizadas:
@@ -5617,10 +5619,10 @@
             const serial = ler(['SERIAL VOKE','SERIAL']) || item[vokeKeys.serial] || '';
             const positivo = ler(['POSITIVO','NOME POSITIVO','PLACA POSITIVO','EQUIPAMENTO POSITIVO']);
             const setor = ler(['SETOR','DEPARTAMENTO']);
-            linhasComputadores.push([usuario, placa, serial, positivo, setor, 'INVENTÁRIO IMPORTADO', '']);
+            linhasComputadores.push([usuario, placa, serial, positivo, setor, 'INVENTÁRIO IMPORTADO', '', ler(['CENTRO DE CUSTO','CENTRO CUSTO','CC'])]);
         });
         criarAba(
-            ['Usuário','Placa Voke','Serial Voke','Nova Máquina','Setor','Status','Data/Hora'],
+            ['Usuário','Placa Voke','Serial Voke','Nova Máquina','Setor','Status','Data/Hora','Centro de custo'],
             linhasComputadores,
             'Trocas Computadores'
         );
