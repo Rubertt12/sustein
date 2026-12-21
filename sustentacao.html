@@ -1422,6 +1422,12 @@
         monitores: '++id, &serial', // Tabela para o inventário de monitores
         appState: 'key' // Para armazenar o directory handle e o nome do arquivo
     });
+    db.version(4).stores({
+        ativos: '++id',
+        monitores: '++id, &serial',
+        appState: 'key',
+        ativosImportados: '++id'
+    });
 
     function parseDataHora(dataHora) {
         if (!dataHora) return null;
@@ -3296,7 +3302,28 @@
             console.log("vokeKeys after processing base file:", vokeKeys);
             await db.ativos.bulkAdd(dadosExcelLocal);
 
-            const contagemAtivos = dadosExcelLocal.length;
+            // Reaplica os ativos importados manualmente após atualizar a planilha-base.
+            const importadosPersistidos = await db.ativosImportados.toArray();
+            if (importadosPersistidos.length) {
+                const existentes = await db.ativos.toArray();
+                const normalizar = valor => String(valor ?? '').trim().toUpperCase().replace(/\\s+/g, '');
+                const placas = new Set(existentes.map(item => normalizar(item[vokeKeys.placa])).filter(Boolean));
+                const seriais = new Set(existentes.map(item => normalizar(item[vokeKeys.serial])).filter(Boolean));
+                const positivos = new Set(existentes.map(item => normalizar(item.Positivo || item.POSITIVO)).filter(Boolean));
+                const pendentes = importadosPersistidos.filter(({id, ...item}) => {
+                    const placa = normalizar(item[vokeKeys.placa]);
+                    const serial = normalizar(item[vokeKeys.serial]);
+                    const positivo = normalizar(item.Positivo || item.POSITIVO);
+                    if ((placa && placas.has(placa)) || (serial && seriais.has(serial)) || (positivo && positivos.has(positivo))) return false;
+                    if (placa) placas.add(placa);
+                    if (serial) seriais.add(serial);
+                    if (positivo) positivos.add(positivo);
+                    return true;
+                }).map(({id, ...item}) => item);
+                if (pendentes.length) await db.ativos.bulkAdd(pendentes);
+            }
+
+            const contagemAtivos = await db.ativos.count();
             const msgElement = document.getElementById('mensagem');
             msgElement.innerHTML = `Arquivo <b>${file.name}</b> carregado: <b>${contagemAtivos} ativos na base.</b>`;
             msgElement.className = "sucesso";
@@ -6445,7 +6472,12 @@ async function confirmarImportacaoInventario() {
             if(p) placas.add(p); if(s) seriais.add(s); if(pos) positivos.add(pos);
             return true;
         });
-        if (finais.length) await db.ativos.bulkAdd(finais);
+        if (finais.length) {
+            await db.transaction('rw', db.ativos, db.ativosImportados, async () => {
+                await db.ativos.bulkAdd(finais);
+                await db.ativosImportados.bulkAdd(finais);
+            });
+        }
         mensagem.textContent = 'Importação concluída: ' + finais.length + ' registro(s) adicionado(s). ' + (importacaoInventarioPendente.length-finais.length) + ' duplicado(s) foram ignorados na validação final.';
         mensagem.className = 'sucesso data-status';
         importacaoInventarioPendente = [];
