@@ -7151,6 +7151,7 @@ function sincronizarMaquinasPositivoDoHistorico() {
         const modelo = modeloOrigem || (ehPositivo ? 'Positivo' : 'Modelo não informado');
         const usuario = obter(t, ['usuario','Usuario','colaborador','nomeUsuario']);
         const setor = obter(t, ['setor','Setor','departamento']);
+        const centroCustoRelatorio = obter(t, ['centroCusto','centro_custo','centro de custo','Centro de custo','CENTRO DE CUSTO','CC','centro custo']);
         const dataHora = norm(t.dataHora || t.data);
 
         // Chave estável: SN Positivo ou identificadores Voke. Fallback usa dados da linha.
@@ -7194,7 +7195,9 @@ function sincronizarMaquinasPositivoDoHistorico() {
 
         // Relatório atualiza os campos cadastrais sempre; movimentações locais continuam intactas.
         maquina.chaveOrigem = chaveOrigem;
-        // O CC escolhido manualmente tem prioridade sobre dados reconstruídos pelo relatório.
+        // Importa o CC que já existir na própria linha do relatório.
+        if (centroCustoRelatorio) maquina.centroCusto = centroCustoRelatorio.toLocaleUpperCase('pt-BR');
+        // O CC escolhido manualmente tem prioridade sobre o valor da planilha.
         const ccIndividual = obterCentrosCustoIndividuaisPersistidos();
         if (Object.prototype.hasOwnProperty.call(ccIndividual, 'ORIGEM:' + String(chaveOrigem))) {
             maquina.centroCusto = ccIndividual['ORIGEM:' + String(chaveOrigem)];
