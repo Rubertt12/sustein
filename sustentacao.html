@@ -5275,7 +5275,7 @@
                     const o = linhaParaObjeto(headers, row);
                     const valorMaquina = String(o[cPositivo] || '').trim();
                     const valorSerial = String(o[cSerialMaquina] || '').trim();
-                    const serialAlfanumerico = /^[A-Z0-9]{7,}$/i.test(valorSerial || valorMaquina) && /[A-Z]/i.test(valorSerial || valorMaquina) && /\\d/.test(valorSerial || valorMaquina);
+                    const serialAlfanumerico = /^[A-Z0-9]{7,}$/i.test(valorSerial || valorMaquina) && /[A-Z]/i.test(valorSerial || valorMaquina) && /\d/.test(valorSerial || valorMaquina);
                     const serialPositivoDetectado = serialAlfanumerico ? (valorSerial || valorMaquina) : '';
                     return {
                         usuario: String(o[cUsuario] || 'DESCONHECIDO'),
@@ -6939,7 +6939,7 @@ function sincronizarMaquinasPositivoDoHistorico() {
     const chaveEquipamento = (registro, indice) => {
         let positivoSN = obter(registro, ['serialMaquina','serialPositivo','snPositivo','serialMaquinaPositivo','snMaquina','numeroSeriePositivo','SN da máquina','SN Máquina']);
         const valorModelo = obter(registro, ['maquinaPositivo','Positivo','nomePositivo']);
-        if (!positivoSN && /^[A-Z0-9]{7,}$/i.test(valorModelo) && /[A-Z]/i.test(valorModelo) && /\\d/.test(valorModelo)) positivoSN = valorModelo;
+        if (!positivoSN && /^[A-Z0-9]{7,}$/i.test(valorModelo) && /[A-Z]/i.test(valorModelo) && /\d/.test(valorModelo)) positivoSN = valorModelo;
         const placa = obter(registro, ['placaVoke','PLACA VOKE','Placa Voke','placa']);
         const serialVoke = obter(registro, ['serialVoke','SERIAL VOKE','Serial Voke','serial']);
         // Modelo/marca nunca é identificador único: vários computadores podem ser iguais.
@@ -6966,7 +6966,7 @@ function sincronizarMaquinasPositivoDoHistorico() {
         const placaVoke = obter(t, ['placaVoke','PLACA VOKE','Placa Voke','placa']);
         const serialVoke = obter(t, ['serialVoke','SERIAL VOKE','Serial Voke','serial']);
         const valorIdentificadorPositivo = serialMaquina || nomePositivo;
-        const positivoAlfanumerico = /^[A-Z0-9]{7,}$/i.test(valorIdentificadorPositivo) && /[A-Z]/i.test(valorIdentificadorPositivo) && /\\d/.test(valorIdentificadorPositivo);
+        const positivoAlfanumerico = /^[A-Z0-9]{7,}$/i.test(valorIdentificadorPositivo) && /[A-Z]/i.test(valorIdentificadorPositivo) && /\d/.test(valorIdentificadorPositivo);
         if (positivoAlfanumerico) { serialMaquina = valorIdentificadorPositivo; nomePositivo = 'Positivo'; }
         const modelo = positivoAlfanumerico ? 'Positivo' : (obter(t, ['modelo','modeloMaquina','modeloEquipamento','descricaoModelo','model','Modelo']) || nomePositivo);
         const chave = chaveEquipamento(t, indiceOrigem);
