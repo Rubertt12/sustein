@@ -214,6 +214,11 @@
                 <div class="kpi-value"><span id="kpi-delivered-project">0</span> / <span id="kpi-total-project">0</span></div>
                 <span class="kpi-sub" id="kpi-remaining-project">0 pendentes</span>
             </div>
+            <div class="kpi-card interactive" id="kpi-card-imported-assets" data-kpi-id="kpi-card-imported-assets" draggable="true" onclick="navigateToImportedInventoryReport()" title="Clique para ver os ativos importados">
+                <span class="kpi-title">Ativos Importados</span>
+                <div id="kpi-total-imported-assets" class="kpi-value">0</div>
+                <span class="kpi-sub">Inventário manual</span>
+            </div>
         </div>
 
         <div class="charts-row">
@@ -1375,7 +1380,7 @@
     let reportTabAtual = 'computadores';
     let filaAgendamentoMonitores = []; // Moved here to be consistent with other global vars
     const defaultDashboardCardOrder = ['card-computer-sector-chart', 'card-recent-activity-feed', 'card-appointments-feed', 'card-multiple-trades-card', 'card-monitor-sector-chart'];
-    const defaultDashboardKpiOrder = ['kpi-card-total-trades', 'kpi-card-appointments', 'kpi-card-total-sectors', 'kpi-card-multiple-trades', 'kpi-card-monitor-trades', 'kpi-card-project-progress', 'card-monitor-project-progress'];
+    const defaultDashboardKpiOrder = ['kpi-card-total-trades', 'kpi-card-appointments', 'kpi-card-total-sectors', 'kpi-card-multiple-trades', 'kpi-card-monitor-trades', 'kpi-card-project-progress', 'kpi-card-imported-assets', 'card-monitor-project-progress'];
     let vokeKeys = { usuario: "Usuario", placa: "PLACA VOKE", serial: "SERIAL VOKE", dataHora: "Data/Hora" }; // Declared once
     let termoBuscaRelatorio = ""; // Declared once
     let visualizacaoAtual = localStorage.getItem('visualizacaoRelatorio') || 'tabela'; // Declared once
@@ -1397,6 +1402,7 @@
         showKpiMultipleTrades: true,
         showKpiMonitorProjectProgress: true,
         showKpiMonitorTrades: true,
+        showKpiImportedAssets: true,
 
         dashboardCardMinWidth: 280,
         dashboardChartHeight: 220,
@@ -1862,6 +1868,7 @@
         setKpiCardVisibility('kpi-total-setores', dashboardSettings.showKpiTotalSectors !== false);
         setKpiCardVisibility('kpi-multiple-trades', dashboardSettings.showKpiMultipleTrades !== false);
         setKpiCardVisibility('kpi-total-trocas-monitores', dashboardSettings.showKpiMonitorTrades !== false);
+        setKpiCardVisibility('kpi-total-imported-assets', dashboardSettings.showKpiImportedAssets !== false);
 
         const monitorProgressCard = document.getElementById('card-monitor-project-progress');
         if (monitorProgressCard) {
@@ -2105,8 +2112,17 @@
         // Atualiza os KPIs
         document.getElementById('kpi-total-trocas').innerText = trocasRealizadas.length;
         document.getElementById('kpi-total-agendamentos').innerText = filaAgendamento.length + filaAgendamentoMonitores.length;
-        document.getElementById('kpi-total-setores').innerText = setoresCadastrados.size;
+        const ativosImportadosDashboard = await db.ativosImportados.toArray();
+        const setoresComImportacao = new Set(setoresCadastrados);
+        ativosImportadosDashboard.forEach(item => {
+            const setorKey = localizarColunaImportacao(Object.keys(item || {}), ['SETOR','DEPARTAMENTO']) || 'Setor';
+            const setor = String(item[setorKey] || '').trim();
+            if (setor) setoresComImportacao.add(setor);
+        });
+        document.getElementById('kpi-total-setores').innerText = setoresComImportacao.size;
         document.getElementById('kpi-total-trocas-monitores').innerText = trocasMonitores.length;
+        const importedAssetsKpi = document.getElementById('kpi-total-imported-assets');
+        if (importedAssetsKpi) importedAssetsKpi.innerText = ativosImportadosDashboard.length;
 
         // Aplica as configurações do dashboard
         // --- NEW: Progresso de Entrega (Projeto) ---
@@ -2462,6 +2478,11 @@
             tbody.innerHTML = "";
             vazio.style.display = "flex";
         }
+    }
+
+    function navigateToImportedInventoryReport() {
+        showPanel('panel-relatorio', document.getElementById('menu-relatorio'));
+        showReportTab('inventario');
     }
 
     function showReportTab(tabName) {
@@ -6556,7 +6577,8 @@ async function confirmarImportacaoInventario() {
         document.getElementById('preview-import-inventario').style.display = 'none';
         document.getElementById('uploadInventarioMassa').value = '';
         if (typeof carregarInventarioImportadoRelatorio === 'function') await carregarInventarioImportadoRelatorio();
-        if (typeof showToast === 'function') showToast(finais.length + ' ativo(s) importado(s) com sucesso! Relatório atualizado.', 'success');
+        if (typeof atualizarDashboard === 'function') await atualizarDashboard();
+        if (typeof showToast === 'function') showToast(finais.length + ' ativo(s) importado(s) com sucesso! Relatório e KPIs atualizados.', 'success');
     } catch (erro) {
         console.error('Falha ao gravar inventário importado:', erro);
         mensagem.textContent = 'Falha ao gravar os registros: ' + (erro.message || 'erro inesperado');
