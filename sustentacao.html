@@ -6995,22 +6995,41 @@ function excluirMaquinaDaListaControle(idOuRegistro) {
         ? idOuRegistro
         : controleMaquinasPositivo.find(m=>String(m.id)===String(idOuRegistro));
     if(!maquina) return;
-    if(!confirm('Excluir esta máquina da lista de Máquinas em uso / Estoque TI? Ela não será apagada do relatório original.')) return;
-    maquina.excluidaDaLista=true;
-    // Exclusão persistente por origem: impede que a sincronização recrie esta mesma linha.
-    if (maquina.chaveOrigem) {
-        const chave = String(maquina.chaveOrigem);
-        try {
-            const salvas = JSON.parse(localStorage.getItem('susteinMaquinasExcluidasOrigem_v1') || '[]');
-            const lista = Array.isArray(salvas) ? salvas : [];
-            if (!lista.includes(chave)) lista.push(chave);
-            localStorage.setItem('susteinMaquinasExcluidasOrigem_v1', JSON.stringify(lista));
-        } catch (e) { console.error('Falha ao persistir exclusão da máquina:', e); }
-    }
-    maquina.historico=maquina.historico||[];
-    maquina.historico.push({tipo:'REMOVIDA_DA_LISTA',usuario:maquina.usuarioAtual||'',setor:maquina.setor||'',dataHora:new Date().toISOString().slice(0,10),observacao:'Removida manualmente da lista operacional; relatório original preservado.'});
-    salvarControleMaquinasPositivo(); atualizarControleMaquinasPositivo();
-    showToast('Somente esta máquina foi removida da lista operacional. O relatório original foi preservado.','success');
+    document.getElementById('modalExcluirMaquinaControle')?.remove();
+    const modal=document.createElement('div');
+    modal.id='modalExcluirMaquinaControle';
+    modal.className='machine-dialog-backdrop';
+    const esc=escaparControlePositivo;
+    modal.innerHTML='<section class="machine-dialog machine-dialog-danger" role="dialog" aria-modal="true" aria-labelledby="tituloExcluirMaquina">'+
+        '<div class="machine-dialog-icon danger"><span class="material-symbols-rounded">delete_forever</span></div>'+
+        '<div class="machine-dialog-heading"><span class="machine-dialog-eyebrow">AÇÃO DE INVENTÁRIO</span><h3 id="tituloExcluirMaquina">Remover equipamento?</h3><p>Esta ação retira a máquina apenas da lista operacional.</p></div>'+
+        '<div class="machine-dialog-summary"><div><span>Equipamento</span><strong>'+esc(maquina.modelo||maquina.maquinaPositivo||'Modelo não informado')+'</strong></div><div><span>Colaborador</span><strong>'+esc(maquina.usuarioAtual||'Sem colaborador vinculado')+'</strong></div><div><span>Identificador</span><strong>'+esc(maquina.serialMaquina||maquina.placaVoke||maquina.serialVoke||'Não informado')+'</strong></div></div>'+
+        '<div class="machine-dialog-note"><span class="material-symbols-rounded">info</span><span>O registro original no Relatório Sustentação não será apagado.</span></div>'+
+        '<div class="machine-dialog-actions"><button type="button" class="machine-btn machine-btn-quiet" data-cancelar>Cancelar</button><button type="button" class="machine-btn machine-btn-danger" data-confirmar><span class="material-symbols-rounded">delete</span> Remover máquina</button></div>'+
+        '</section>';
+    document.body.appendChild(modal);
+    const fechar=()=>modal.remove();
+    modal.querySelector('[data-cancelar]').addEventListener('click',fechar);
+    modal.addEventListener('click',e=>{if(e.target===modal)fechar();});
+    modal.querySelector('[data-confirmar]').addEventListener('click',()=>{
+        maquina.excluidaDaLista=true;
+        if(maquina.chaveOrigem){
+            const chave=String(maquina.chaveOrigem);
+            try{
+                const salvas=JSON.parse(localStorage.getItem('susteinMaquinasExcluidasOrigem_v1')||'[]');
+                const lista=Array.isArray(salvas)?salvas:[];
+                if(!lista.includes(chave))lista.push(chave);
+                localStorage.setItem('susteinMaquinasExcluidasOrigem_v1',JSON.stringify(lista));
+            }catch(e){console.error('Falha ao persistir exclusão da máquina:',e);}
+        }
+        maquina.historico=maquina.historico||[];
+        maquina.historico.push({tipo:'REMOVIDA_DA_LISTA',usuario:maquina.usuarioAtual||'',setor:maquina.setor||'',dataHora:new Date().toISOString().slice(0,10),observacao:'Removida manualmente da lista operacional; relatório original preservado.'});
+        salvarControleMaquinasPositivo();
+        fechar();
+        atualizarControleMaquinasPositivo();
+        showToast('Somente esta máquina foi removida da lista operacional. O relatório original foi preservado.','success');
+    });
+    modal.querySelector('[data-cancelar]').focus();
 }
 function salvarControleMaquinasPositivo() {
     try { localStorage.setItem(POSITIVO_LIFECYCLE_KEY, JSON.stringify(controleMaquinasPositivo)); }
@@ -7307,7 +7326,7 @@ function renderizarListaControlePositivo() {
         head.innerHTML='<tr><th>Modelo</th><th>SN da máquina</th><th>Placa Voke</th><th>SN Voke</th><th>Colaborador</th><th>Setor</th><th>Centro de custo</th><th>Ações</th></tr>';
         body.innerHTML=listaPagina.map(m=>{
             const indiceReal=controleMaquinasPositivo.indexOf(m);
-            return '<tr><td><b>'+escaparControlePositivo(m.modelo || m.maquinaPositivo || '-')+'</b></td><td>'+escaparControlePositivo(m.serialMaquina||'-')+'</td><td>'+escaparControlePositivo(m.placaVoke||'-')+'</td><td>'+escaparControlePositivo(m.serialVoke||'-')+'</td><td>'+escaparControlePositivo(m.usuarioAtual||'-')+'</td><td>'+escaparControlePositivo(m.setor||'-')+'</td><td>'+'<select data-cc-indice="'+indiceReal+'" aria-label="Centro de custo" style="max-width:190px;min-height:34px;border:1px solid var(--border-color);border-radius:7px;padding:5px;background:var(--card-bg);color:var(--text-primary);"><option value="">Selecionar CC...</option>'+[...new Set([...obterOpcoesCentroCusto(m.setor),String(m.centroCusto||'').trim()].filter(Boolean))].map(cc=>'<option value="'+escaparControlePositivo(cc)+'" '+(String(m.centroCusto||'').toUpperCase()===String(cc).toUpperCase()?'selected':'')+'>'+escaparControlePositivo(cc)+'</option>').join('')+'<option value="__NOVO_CC__">+ Cadastrar novo CC</option></select>'+'</td><td><button type="button" class="ms-btn btn-secondary" style="padding:6px 10px;font-size:12px;" data-editar-indice="'+indiceReal+'"><span class="material-symbols-rounded">edit</span> Editar</button> <button type="button" class="ms-btn btn-danger" style="padding:6px 10px;font-size:12px;margin-left:4px;" data-excluir-maquina="1" data-excluir-indice="'+indiceReal+'">Excluir</button></td></tr>';
+            return '<tr><td><b>'+escaparControlePositivo(m.modelo || m.maquinaPositivo || '-')+'</b></td><td>'+escaparControlePositivo(m.serialMaquina||'-')+'</td><td>'+escaparControlePositivo(m.placaVoke||'-')+'</td><td>'+escaparControlePositivo(m.serialVoke||'-')+'</td><td>'+escaparControlePositivo(m.usuarioAtual||'-')+'</td><td>'+escaparControlePositivo(m.setor||'-')+'</td><td><select class="machine-cc-select" data-cc-indice="'+indiceReal+'" aria-label="Centro de custo"><option value="">Selecionar CC...</option>'+[...new Set([...obterOpcoesCentroCusto(m.setor),String(m.centroCusto||'').trim()].filter(Boolean))].map(cc=>'<option value="'+escaparControlePositivo(cc)+'" '+(String(m.centroCusto||'').toUpperCase()===String(cc).toUpperCase()?'selected':'')+'>'+escaparControlePositivo(cc)+'</option>').join('')+'<option value="__NOVO_CC__">+ Cadastrar novo CC</option></select></td><td><div class="machine-row-actions"><button type="button" class="machine-icon-btn machine-icon-btn-edit" title="Editar equipamento" aria-label="Editar equipamento" data-editar-indice="'+indiceReal+'"><span class="material-symbols-rounded">edit</span></button><button type="button" class="machine-icon-btn machine-icon-btn-delete" title="Remover da lista" aria-label="Remover da lista" data-excluir-maquina="1" data-excluir-indice="'+indiceReal+'"><span class="material-symbols-rounded">delete_outline</span></button></div></td></tr>';
         }).join('');
         linhas=lista;
         body.querySelectorAll('[data-cc-indice]').forEach(sel=>sel.addEventListener('change',()=>{
@@ -7349,27 +7368,40 @@ function editarMaquinaControlePositivo(idOuRegistro) {
         : controleMaquinasPositivo.find(m => String(m.id) === String(idOuRegistro));
     if (!maquina) { showToast('Máquina não encontrada. Atualize a lista e tente novamente.','warning'); return; }
     document.getElementById('modalEditarMaquinaControle')?.remove();
-    const modal = document.createElement('div');
-    modal.id = 'modalEditarMaquinaControle';
-    modal.style.cssText = 'position:fixed;inset:0;z-index:2147483000;background:rgba(0,0,0,.72);display:flex;align-items:center;justify-content:center;padding:12px;box-sizing:border-box;';
-    const esc = escaparControlePositivo;
-    const campo = (idCampo,label,valor) => '<label for="'+idCampo+'" style="display:block;font-size:13px;font-weight:700;margin:12px 0 5px;">'+label+'</label><input id="'+idCampo+'" type="text" value="'+esc(valor||'')+'" style="display:block;width:100%;min-height:44px;box-sizing:border-box;padding:10px 12px;border:1px solid #9ca3af;border-radius:9px;background:#fff;color:#111;font-size:16px;">';
-    modal.innerHTML = '<div style="width:min(560px,100%);max-height:92vh;overflow:auto;background:#fff;color:#111;border-radius:14px;padding:18px;box-sizing:border-box;box-shadow:0 18px 60px rgba(0,0,0,.35);"><div style="display:flex;justify-content:space-between;align-items:center;gap:10px;"><h3 style="margin:0;font-size:19px;">Editar equipamento</h3><button type="button" data-fechar style="padding:9px 12px;border:0;border-radius:8px;">Fechar</button></div>'+
-        campo('editMaquinaModelo','Modelo / marca',maquina.modelo||maquina.maquinaPositivo)+
-        campo('editMaquinaSN','SN da máquina',maquina.serialMaquina)+
-        campo('editMaquinaPlaca','Placa Voke',maquina.placaVoke)+
-        campo('editMaquinaSerialVoke','SN Voke',maquina.serialVoke)+
-        campo('editMaquinaColaborador','Colaborador',maquina.usuarioAtual)+
-        campo('editMaquinaSetor','Setor',maquina.setor)+
-        campo('editMaquinaCentroCusto','Centro de custo',maquina.centroCusto)+
-        '<div style="display:flex;justify-content:flex-end;gap:10px;margin-top:18px;"><button type="button" data-cancelar style="padding:11px 16px;border:1px solid #aaa;border-radius:9px;background:#f3f4f6;color:#111;">Cancelar</button><button type="button" data-salvar style="padding:11px 16px;border:0;border-radius:9px;background:#167f89;color:#fff;font-weight:700;">Salvar alterações</button></div></div>';
+    const modal=document.createElement('div');
+    modal.id='modalEditarMaquinaControle';
+    modal.className='machine-dialog-backdrop';
+    const esc=escaparControlePositivo;
+    const campo=(id,label,valor,placeholder,wide=false)=>'<div class="machine-field '+(wide?'machine-field-wide':'')+'"><label for="'+id+'">'+label+'</label><input id="'+id+'" type="text" value="'+esc(valor||'')+'" placeholder="'+(placeholder||'')+'" autocomplete="off"></div>';
+    const ehPositivo=String(maquina.modelo||maquina.maquinaPositivo||'').normalize('NFD').replace(/[\\u0300-\\u036f]/g,'').toUpperCase().includes('POSITIVO');
+    modal.innerHTML='<section class="machine-dialog machine-dialog-edit" role="dialog" aria-modal="true" aria-labelledby="tituloEditarMaquina">'+
+        '<header class="machine-dialog-top"><div class="machine-dialog-icon edit"><span class="material-symbols-rounded">edit_square</span></div><div class="machine-dialog-heading"><span class="machine-dialog-eyebrow">CADASTRO DO EQUIPAMENTO</span><h3 id="tituloEditarMaquina">Editar máquina</h3><p>Atualize os dados do ativo e do colaborador vinculado.</p></div><button type="button" class="machine-dialog-close" data-fechar aria-label="Fechar"><span class="material-symbols-rounded">close</span></button></header>'+
+        '<div class="machine-dialog-asset"><span class="material-symbols-rounded">devices</span><div><strong>'+esc(maquina.modelo||maquina.maquinaPositivo||'Equipamento')+'</strong><small>'+esc(maquina.usuarioAtual||'Sem colaborador')+' · '+esc(maquina.setor||'Sem setor')+'</small></div><span class="machine-status-pill">'+(maquina.status==='ESTOQUE_TI'?'ESTOQUE TI':'EM USO')+'</span></div>'+
+        '<div class="machine-form-section"><div class="machine-form-title"><span class="material-symbols-rounded">memory</span><div><strong>Identificação do equipamento</strong><small>Dados físicos e patrimoniais</small></div></div><div class="machine-form-grid">'+
+        campo('editMaquinaModelo','Modelo / marca',maquina.modelo||maquina.maquinaPositivo,'Ex.: Positivo Master')+
+        campo('editMaquinaSN','SN da máquina',maquina.serialMaquina,'Número de série')+
+        campo('editMaquinaPlaca','Placa Voke',maquina.placaVoke,'Placa patrimonial')+
+        campo('editMaquinaSerialVoke','SN Voke',maquina.serialVoke,'Serial Voke')+
+        '</div></div><div class="machine-form-section"><div class="machine-form-title"><span class="material-symbols-rounded">person</span><div><strong>Vínculo e alocação</strong><small>Responsável, setor e centro de custo</small></div></div><div class="machine-form-grid">'+
+        campo('editMaquinaColaborador','Colaborador',maquina.usuarioAtual,'Nome do colaborador')+
+        campo('editMaquinaSetor','Setor',maquina.setor,'Setor / departamento')+
+        campo('editMaquinaCentroCusto','Centro de custo (CC)',maquina.centroCusto,'Código do centro de custo',true)+
+        '</div></div><footer class="machine-dialog-actions"><button type="button" class="machine-btn machine-btn-quiet" data-cancelar>Cancelar</button><button type="button" class="machine-btn machine-btn-primary" data-salvar><span class="material-symbols-rounded">save</span> Salvar alterações</button></footer>'+
+        '</section>';
     document.body.appendChild(modal);
-    const fechar = () => modal.remove();
+    const fechar=()=>modal.remove();
     modal.querySelector('[data-fechar]').addEventListener('click',fechar);
     modal.querySelector('[data-cancelar]').addEventListener('click',fechar);
-    modal.addEventListener('click',e=>{ if(e.target===modal) fechar(); });
+    modal.addEventListener('click',e=>{if(e.target===modal)fechar();});
+    const teclaEsc=e=>{if(e.key==='Escape'){fechar();document.removeEventListener('keydown',teclaEsc);}};
+    document.addEventListener('keydown',teclaEsc);
+    const fecharOriginal=fechar;
+    const fecharComLimpeza=()=>{fecharOriginal();document.removeEventListener('keydown',teclaEsc);};
+    modal.querySelector('[data-fechar]').onclick=fecharComLimpeza;
+    modal.querySelector('[data-cancelar]').onclick=fecharComLimpeza;
+    modal.addEventListener('click',e=>{if(e.target===modal)fecharComLimpeza();});
     modal.querySelector('[data-salvar]').addEventListener('click',()=>{
-        const ler = campoId => modal.querySelector('#'+campoId).value.trim();
+        const ler=id=>modal.querySelector('#'+id).value.trim();
         const modelo=ler('editMaquinaModelo');
         const serialMaquina=ler('editMaquinaSN').toUpperCase();
         const placaVoke=ler('editMaquinaPlaca').toUpperCase();
@@ -7378,40 +7410,33 @@ function editarMaquinaControlePositivo(idOuRegistro) {
         const setor=ler('editMaquinaSetor').toUpperCase();
         const centroCusto=ler('editMaquinaCentroCusto').toUpperCase();
         if(!modelo){showToast('Informe o modelo ou a marca.','warning');return;}
-        const ehPositivo=String(modelo).normalize('NFD').replace(/[\u0300-\u036f]/g,'').toUpperCase().includes('POSITIVO');
-        if(ehPositivo && !serialMaquina){showToast('Informe o SN da máquina Positivo.','warning');return;}
-        if(!ehPositivo && !serialMaquina && !placaVoke && !serialVoke){showToast('Informe ao menos um identificador da máquina.','warning');return;}
+        const ehPositivoNovo=String(modelo).normalize('NFD').replace(/[\\u0300-\\u036f]/g,'').toUpperCase().includes('POSITIVO');
+        if(ehPositivoNovo&&!serialMaquina){showToast('Informe o SN da máquina Positivo.','warning');return;}
+        if(!ehPositivoNovo&&!serialMaquina&&!placaVoke&&!serialVoke){showToast('Informe ao menos um identificador da máquina.','warning');return;}
         maquina.modelo=modelo.toUpperCase();
         maquina.serialMaquina=serialMaquina;
-        maquina.placaVoke=ehPositivo?'':placaVoke;
-        maquina.serialVoke=ehPositivo?'':serialVoke;
-        maquina.tipoEquipamento=ehPositivo?'POSITIVO':'VOKE';
-        maquina.maquinaPositivo=ehPositivo?serialMaquina:'';
+        maquina.placaVoke=ehPositivoNovo?'':placaVoke;
+        maquina.serialVoke=ehPositivoNovo?'':serialVoke;
+        maquina.tipoEquipamento=ehPositivoNovo?'POSITIVO':'VOKE';
+        maquina.maquinaPositivo=ehPositivoNovo?serialMaquina:'';
         maquina.usuarioAtual=colaborador;
         maquina.setor=setor;
-        // Centro de custo é individual; o setor apenas oferece opções compartilhadas.
         maquina.centroCusto=centroCusto;
         persistirCentroCustoIndividual(maquina,centroCusto);
         if(setor&&centroCusto)cadastrarOpcaoCentroCusto(setor,centroCusto);
         maquina.historico=maquina.historico||[];
         maquina.historico.push({tipo:'EDICAO_CADASTRO',usuario:colaborador,setor,dataHora:new Date().toISOString().slice(0,10),observacao:'Cadastro do equipamento editado manualmente.'});
         salvarControleMaquinasPositivo();
-        renderizarListaControlePositivo();
         atualizarControleMaquinasPositivo();
-        fechar();
-        // Persiste também na aba Centro de Custo por Setor do Relatório Sustentação.
-        autoSaveReport().then(relatorioSalvo => {
-            showToast(
-                relatorioSalvo
-                    ? 'Centro de custo atualizado para esta máquina e gravado no Relatório Sustentação.'
-                    : 'Centro de custo salvo neste navegador. Sincronize o Relatório Sustentação para gravar a nova aba.',
-                relatorioSalvo ? 'success' : 'warning'
-            );
-        }).catch(erro => {
-            console.error('Falha ao atualizar a aba Centro de Custo por Setor:', erro);
-            showToast('Centro de custo salvo localmente, mas não foi possível atualizar o Excel.','warning');
+        fecharComLimpeza();
+        autoSaveReport().then(relatorioSalvo=>{
+            showToast(relatorioSalvo?'Alterações salvas e gravadas no Relatório Sustentação.':'Alterações salvas neste navegador. Sincronize o Relatório Sustentação para atualizar o Excel.',relatorioSalvo?'success':'warning');
+        }).catch(erro=>{
+            console.error('Falha ao atualizar o Relatório Sustentação:',erro);
+            showToast('Alterações salvas localmente, mas não foi possível atualizar o Excel.','warning');
         });
     });
+    modal.querySelector('#editMaquinaModelo').focus();
 }
 window.editarMaquinaControlePositivo = editarMaquinaControlePositivo;
 function adicionarMaquinaManualEstoque() {
@@ -7484,5 +7509,67 @@ document.addEventListener('DOMContentLoaded', () => {
 });
 </script>
 
+
+<style id="machine-dialog-polish">
+.machine-row-actions{display:flex;align-items:center;justify-content:center;gap:8px;min-width:84px}
+.machine-icon-btn{width:36px;height:36px;display:inline-flex;align-items:center;justify-content:center;border:1px solid transparent;border-radius:11px;cursor:pointer;transition:transform .18s ease,background .18s ease,border-color .18s ease;box-shadow:0 1px 2px rgba(15,23,42,.06)}
+.machine-icon-btn .material-symbols-rounded{font-size:19px}
+.machine-icon-btn:hover{transform:translateY(-1px)}
+.machine-icon-btn-edit{background:rgba(59,130,246,.10);color:#2563eb;border-color:rgba(59,130,246,.18)}
+.machine-icon-btn-edit:hover{background:rgba(59,130,246,.17)}
+.machine-icon-btn-delete{background:rgba(239,68,68,.09);color:#dc2626;border-color:rgba(239,68,68,.16)}
+.machine-icon-btn-delete:hover{background:rgba(239,68,68,.16)}
+.machine-cc-select{max-width:190px;min-height:38px;border:1px solid var(--border-color);border-radius:9px;padding:6px 28px 6px 10px;background:var(--card-bg);color:var(--text-primary);font:inherit}
+.machine-dialog-backdrop{position:fixed;inset:0;z-index:2147483000;background:rgba(10,17,32,.62);backdrop-filter:blur(7px);-webkit-backdrop-filter:blur(7px);display:flex;align-items:center;justify-content:center;padding:18px;box-sizing:border-box;animation:machineFadeIn .18s ease}
+.machine-dialog{width:min(620px,100%);max-height:min(92vh,850px);overflow:auto;background:var(--card-bg,#fff);color:var(--text-primary,#172033);border:1px solid var(--border-color,rgba(148,163,184,.25));border-radius:22px;padding:24px;box-sizing:border-box;box-shadow:0 28px 90px rgba(0,0,0,.28);animation:machineDialogIn .22s ease}
+.machine-dialog-top{display:flex;align-items:flex-start;gap:14px;position:relative;padding-right:36px;margin-bottom:20px}
+.machine-dialog-icon{width:46px;height:46px;flex:0 0 46px;border-radius:15px;display:grid;place-items:center}
+.machine-dialog-icon .material-symbols-rounded{font-size:24px}
+.machine-dialog-icon.edit{background:rgba(14,165,167,.13);color:#0d9488}
+.machine-dialog-icon.danger{background:rgba(239,68,68,.12);color:#dc2626;margin:0 auto 15px}
+.machine-dialog-heading{min-width:0;flex:1}
+.machine-dialog-eyebrow{display:block;font-size:10px;letter-spacing:.13em;font-weight:800;color:var(--text-secondary,#718096);margin-bottom:5px}
+.machine-dialog-heading h3{font-size:22px;line-height:1.2;margin:0 0 6px;font-weight:800;letter-spacing:-.035em;color:var(--text-primary,#172033)}
+.machine-dialog-heading p{font-size:13px;line-height:1.5;margin:0;color:var(--text-secondary,#718096)}
+.machine-dialog-close{position:absolute;right:0;top:0;width:34px;height:34px;border:0;border-radius:10px;background:var(--hover-bg,rgba(148,163,184,.13));color:var(--text-secondary,#64748b);display:grid;place-items:center;cursor:pointer}
+.machine-dialog-asset{display:flex;align-items:center;gap:12px;padding:13px 15px;margin-bottom:20px;border:1px solid var(--border-color,rgba(148,163,184,.25));border-radius:14px;background:var(--hover-bg,rgba(148,163,184,.07))}
+.machine-dialog-asset>.material-symbols-rounded{font-size:23px;color:#0d9488}
+.machine-dialog-asset>div{display:flex;flex-direction:column;gap:3px;min-width:0;flex:1}
+.machine-dialog-asset strong{font-size:13px;overflow-wrap:anywhere}
+.machine-dialog-asset small{font-size:11px;color:var(--text-secondary,#718096)}
+.machine-status-pill{font-size:9px;font-weight:800;letter-spacing:.07em;padding:6px 8px;border-radius:20px;background:rgba(16,185,129,.12);color:#059669;white-space:nowrap}
+.machine-form-section{padding:17px 0;border-top:1px solid var(--border-color,rgba(148,163,184,.2))}
+.machine-form-title{display:flex;align-items:center;gap:10px;margin-bottom:13px}
+.machine-form-title>.material-symbols-rounded{font-size:20px;color:#0d9488}
+.machine-form-title div{display:flex;flex-direction:column;gap:2px}
+.machine-form-title strong{font-size:13px}
+.machine-form-title small{font-size:11px;color:var(--text-secondary,#718096)}
+.machine-form-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:13px}
+.machine-field{min-width:0}
+.machine-field-wide{grid-column:1/-1}
+.machine-field label{display:block;font-size:11px;font-weight:750;margin:0 0 6px;color:var(--text-secondary,#64748b)}
+.machine-field input{display:block;width:100%;min-height:43px;box-sizing:border-box;padding:10px 12px;border:1px solid var(--border-color,#cbd5e1);border-radius:10px;background:var(--input-bg,var(--card-bg,#fff));color:var(--text-primary,#172033);font:500 13px Inter,Arial,sans-serif;outline:none;transition:border-color .18s,box-shadow .18s}
+.machine-field input:focus{border-color:#0d9488;box-shadow:0 0 0 3px rgba(13,148,136,.13)}
+.machine-dialog-actions{display:flex;justify-content:flex-end;align-items:center;gap:10px;padding-top:18px;margin-top:8px;border-top:1px solid var(--border-color,rgba(148,163,184,.2))}
+.machine-btn{min-height:42px;padding:0 16px;border:1px solid transparent;border-radius:11px;display:inline-flex;align-items:center;justify-content:center;gap:8px;font:700 12px Inter,Arial,sans-serif;cursor:pointer;transition:transform .18s,filter .18s}
+.machine-btn:hover{transform:translateY(-1px);filter:brightness(.98)}
+.machine-btn .material-symbols-rounded{font-size:18px}
+.machine-btn-quiet{background:var(--hover-bg,rgba(148,163,184,.12));border-color:var(--border-color,rgba(148,163,184,.22));color:var(--text-primary,#334155)}
+.machine-btn-primary{background:linear-gradient(135deg,#0f9b91,#087e86);color:#fff;box-shadow:0 5px 14px rgba(13,148,136,.2)}
+.machine-btn-danger{background:#dc2626;color:#fff;box-shadow:0 5px 14px rgba(220,38,38,.18)}
+.machine-dialog-danger{width:min(440px,100%);text-align:center;padding:26px}
+.machine-dialog-danger .machine-dialog-heading h3{font-size:21px}
+.machine-dialog-summary{display:grid;gap:9px;text-align:left;padding:14px;margin:18px 0;border:1px solid var(--border-color,rgba(148,163,184,.24));border-radius:14px;background:var(--hover-bg,rgba(148,163,184,.06))}
+.machine-dialog-summary div{display:flex;flex-direction:column;gap:3px}
+.machine-dialog-summary span{font-size:10px;text-transform:uppercase;letter-spacing:.08em;color:var(--text-secondary,#718096);font-weight:750}
+.machine-dialog-summary strong{font-size:12px;overflow-wrap:anywhere}
+.machine-dialog-note{display:flex;gap:9px;align-items:flex-start;text-align:left;padding:11px 12px;border-radius:11px;background:rgba(14,165,167,.09);color:var(--text-secondary,#526174);font-size:11px;line-height:1.45}
+.machine-dialog-note .material-symbols-rounded{font-size:17px;color:#0d9488;flex:0 0 auto}
+.machine-dialog-danger .machine-dialog-actions{border:0;padding-top:16px}
+@keyframes machineFadeIn{from{opacity:0}to{opacity:1}}
+@keyframes machineDialogIn{from{opacity:0;transform:translateY(10px) scale(.985)}to{opacity:1;transform:translateY(0) scale(1)}}
+@media(max-width:560px){.machine-dialog{padding:18px;border-radius:18px}.machine-dialog-heading h3{font-size:19px}.machine-form-grid{grid-template-columns:1fr;gap:11px}.machine-field-wide{grid-column:auto}.machine-dialog-actions{gap:8px}.machine-btn{flex:1;padding:0 10px}.machine-dialog-asset{align-items:flex-start;flex-wrap:wrap}.machine-status-pill{margin-left:auto}}
+@media(prefers-reduced-motion:reduce){.machine-dialog-backdrop,.machine-dialog{animation:none}.machine-icon-btn,.machine-btn{transition:none}}
+</style>
 </body>
 </html>
