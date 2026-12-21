@@ -6965,6 +6965,27 @@ function inicializarControleMaquinasPositivo() {
     const hoje = new Date().toISOString().slice(0,10);
     ['devolucaoData','estoqueDataEntrega'].forEach(id => { const el=document.getElementById(id); if(el && !el.value) el.value=hoje; });
 }
+const CENTRO_CUSTO_SETOR_KEY = 'susteinCentroCustoPorSetor_v1';
+function normalizarSetorCentroCusto(valor) {
+    return String(valor || '').normalize('NFD').replace(/[\\u0300-\\u036f]/g,'')
+        .trim().replace(/\\s+/g,' ').toLocaleUpperCase('pt-BR');
+}
+function obterCentrosCustoPorSetor() {
+    try {
+        const salvo = JSON.parse(localStorage.getItem(CENTRO_CUSTO_SETOR_KEY) || '{}');
+        return salvo && typeof salvo === 'object' && !Array.isArray(salvo) ? salvo : {};
+    } catch (e) { return {}; }
+}
+function aplicarCentrosCustoPorSetor() {
+    const mapa = obterCentrosCustoPorSetor();
+    controleMaquinasPositivo.forEach(registro => {
+        if (registro.status !== 'EM_USO') return;
+        const setor = normalizarSetorCentroCusto(registro.setor);
+        if (setor && Object.prototype.hasOwnProperty.call(mapa, setor)) {
+            registro.centroCusto = mapa[setor];
+        }
+    });
+}
 function sincronizarMaquinasPositivoDoHistorico() {
     // O relatório é a fonte dos dados cadastrais; cada linha concluída é sincronizada.
     const origem = Array.isArray(trocasRealizadas) ? trocasRealizadas : [];
@@ -7058,7 +7079,10 @@ function sincronizarMaquinasPositivoDoHistorico() {
         });
     });
 
-    if (adicionadas || atualizadas) salvarControleMaquinasPositivo();
+    // Reaplica o cadastro persistente por setor após cada sincronização do relatório.
+    // Assim, a planilha não apaga o CC e novos equipamentos do mesmo setor já o recebem.
+    aplicarCentrosCustoPorSetor();
+    if (adicionadas || atualizadas || Object.keys(obterCentrosCustoPorSetor()).length) salvarControleMaquinasPositivo();
     return adicionadas;
 }
 function atualizarControleMaquinasPositivo() {
@@ -7187,13 +7211,14 @@ function editarMaquinaControlePositivo(idOuRegistro) {
         maquina.maquinaPositivo=ehPositivo?serialMaquina:'';
         maquina.usuarioAtual=colaborador;
         maquina.setor=setor;
-        // Centro de custo é definido por setor: replica somente para máquinas
-        // em uso vinculadas ao mesmo setor da pessoa que está sendo editada.
-        const normalizarSetorCentroCusto = valor => String(valor || '')
-            .normalize('NFD').replace(/[\\u0300-\\u036f]/g,'')
-            .trim().replace(/\\s+/g,' ').toLocaleUpperCase('pt-BR');
+        // Centro de custo é uma configuração persistente do setor, não apenas da máquina.
+        // Salvar no mapa garante que atualizações/recarregamentos não removam o valor.
         const setorEditadoNormalizado = normalizarSetorCentroCusto(setor);
-        if (setorEditadoNormalizado && centroCusto) {
+        if (setorEditadoNormalizado) {
+            const mapaCentrosCusto = obterCentrosCustoPorSetor();
+            if (centroCusto) mapaCentrosCusto[setorEditadoNormalizado] = centroCusto;
+            else delete mapaCentrosCusto[setorEditadoNormalizado];
+            localStorage.setItem(CENTRO_CUSTO_SETOR_KEY, JSON.stringify(mapaCentrosCusto));
             controleMaquinasPositivo.forEach(registro => {
                 if (registro.status === 'EM_USO' &&
                     normalizarSetorCentroCusto(registro.setor) === setorEditadoNormalizado) {
@@ -7201,7 +7226,7 @@ function editarMaquinaControlePositivo(idOuRegistro) {
                 }
             });
         } else {
-            maquina.centroCusto=centroCusto;
+            maquina.centroCusto = centroCusto;
         }
         maquina.historico=maquina.historico||[];
         maquina.historico.push({tipo:'EDICAO_CADASTRO',usuario:colaborador,setor,dataHora:new Date().toISOString().slice(0,10),observacao:'Cadastro do equipamento editado manualmente.'});
