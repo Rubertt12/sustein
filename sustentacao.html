@@ -6964,6 +6964,16 @@ function excluirMaquinaDaListaControle(idOuRegistro) {
     if(!maquina) return;
     if(!confirm('Excluir esta máquina da lista de Máquinas em uso / Estoque TI? Ela não será apagada do relatório original.')) return;
     maquina.excluidaDaLista=true;
+    // Exclusão persistente por origem: impede que a sincronização recrie esta mesma linha.
+    if (maquina.chaveOrigem) {
+        const chave = String(maquina.chaveOrigem);
+        try {
+            const salvas = JSON.parse(localStorage.getItem('susteinMaquinasExcluidasOrigem_v1') || '[]');
+            const lista = Array.isArray(salvas) ? salvas : [];
+            if (!lista.includes(chave)) lista.push(chave);
+            localStorage.setItem('susteinMaquinasExcluidasOrigem_v1', JSON.stringify(lista));
+        } catch (e) { console.error('Falha ao persistir exclusão da máquina:', e); }
+    }
     maquina.historico=maquina.historico||[];
     maquina.historico.push({tipo:'REMOVIDA_DA_LISTA',usuario:maquina.usuarioAtual||'',setor:maquina.setor||'',dataHora:new Date().toISOString().slice(0,10),observacao:'Removida manualmente da lista operacional; relatório original preservado.'});
     salvarControleMaquinasPositivo(); atualizarControleMaquinasPositivo();
@@ -7045,6 +7055,12 @@ function sincronizarMaquinasPositivoDoHistorico() {
         return st.includes('TROCA EFETUADA') || st.includes('TROCA REALIZADA') || st === 'EFETUADA' || st === 'REALIZADA';
     });
     const ocorrencias = new Map();
+    let excluidasOrigem = [];
+    try {
+        const salvas = JSON.parse(localStorage.getItem('susteinMaquinasExcluidasOrigem_v1') || '[]');
+        excluidasOrigem = Array.isArray(salvas) ? salvas : [];
+    } catch (e) { console.warn('Lista de exclusões persistentes inválida.', e); }
+    const chavesExcluidas = new Set(excluidasOrigem.map(String));
     let adicionadas = 0, atualizadas = 0;
 
     concluidas.forEach((t, indice) => {
@@ -7071,6 +7087,8 @@ function sincronizarMaquinasPositivoDoHistorico() {
         const repeticao = ocorrencias.get(identidadeBase) || 0;
         ocorrencias.set(identidadeBase,repeticao+1);
         const chaveOrigem = identidadeBase + '#' + repeticao;
+        // Não recria registros que o usuário removeu manualmente da lista operacional.
+        if (chavesExcluidas.has(chaveOrigem)) return;
         const idLegado = 'REL-LINHA-' + normalizarChaveMaquinaPositivo([
             indice, serialMaquina, placaVoke, serialVoke, usuario, setor, modelo, dataHora
         ].join('|'));
