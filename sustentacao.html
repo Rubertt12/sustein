@@ -7372,10 +7372,11 @@ function renderizarListaControlePositivo() {
         anterior.disabled=paginaAtual<=1;
         proxima.disabled=paginaAtual>=totalPaginas;
         ultima.disabled=paginaAtual>=totalPaginas;
-        primeira.onclick=()=>{paginaAtualControlePositivo=1;renderizarListaControlePositivo();};
+        const chavePaginaAtual=abaControlePositivoAtual==='estoque'?'estoque':'uso';
+        primeira.onclick=()=>{paginasControlePositivo[chavePaginaAtual]=1;renderizarListaControlePositivo();};
         anterior.onclick=()=>mudarPaginaControlePositivo(-1);
         proxima.onclick=()=>mudarPaginaControlePositivo(1);
-        ultima.onclick=()=>{paginaAtualControlePositivo=totalPaginas;renderizarListaControlePositivo();};
+        ultima.onclick=()=>{paginasControlePositivo[chavePaginaAtual]=totalPaginas;renderizarListaControlePositivo();};
     }
     if(abaControlePositivoAtual==='historico') document.getElementById('paginacaoControlePositivo').style.display='none';
     empty.style.display=linhas.length?'none':'flex';
