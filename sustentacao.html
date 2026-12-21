@@ -6959,7 +6959,7 @@ function sincronizarMaquinasPositivoDoHistorico() {
     origem.filter(t => {
         if (t.__importado) return false;
         const status = statusNormalizado(t);
-        return /TROCA\\s*(EFETUADA|REALIZADA)/.test(status) || status === 'EFETUADA' || status === 'REALIZADA';
+        return /TROCA\s*(EFETUADA|REALIZADA)/.test(status) || status === 'EFETUADA' || status === 'REALIZADA';
     }).forEach((t, indiceOrigem) => {
         let nomePositivo = obter(t, ['maquinaPositivo','Positivo','nomePositivo']);
         let serialMaquina = obter(t, ['serialMaquina','serialPositivo','snPositivo','serialMaquinaPositivo','snMaquina','numeroSeriePositivo','SN da máquina','SN Máquina']);
