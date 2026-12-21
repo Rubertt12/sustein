@@ -5223,8 +5223,19 @@
                 if (!nomeAba) return { headers: [], rows: [] };
                 const raw = XLSX.utils.sheet_to_json(workbook.Sheets[nomeAba], { header: 1, defval: '', raw: false });
                 if (!raw.length) return { headers: [], rows: [] };
-                const headers = raw[0].map(h => String(h || '').trim());
-                const rows = raw.slice(1).filter(row => row.some(v => String(v || '').trim() !== ''));
+                const pontuarCabecalho = row => {
+                    const valores = row.map(v => normalizar(v));
+                    const termos = ['USUARIO','COLABORADOR','NOME','PLACA','SERIAL','SN','MAQUINA','EQUIPAMENTO','MODELO','SETOR','DEPARTAMENTO','STATUS','SITUACAO','DATA'];
+                    return termos.reduce((total, termo) => total + (valores.some(v => v === termo || v.includes(termo)) ? 1 : 0), 0);
+                };
+                let indiceCabecalho = 0;
+                let maiorPontuacao = pontuarCabecalho(raw[0] || []);
+                for (let i = 1; i < Math.min(raw.length, 12); i++) {
+                    const pontuacao = pontuarCabecalho(raw[i] || []);
+                    if (pontuacao > maiorPontuacao) { maiorPontuacao = pontuacao; indiceCabecalho = i; }
+                }
+                const headers = (raw[indiceCabecalho] || []).map(h => String(h || '').trim());
+                const rows = raw.slice(indiceCabecalho + 1).filter(row => row.some(v => String(v || '').trim() !== ''));
                 return { headers, rows };
             };
 
@@ -5261,14 +5272,14 @@
             const abaTrocas = localizarAba('Trocas Computadores', 'Trocas Finalizadas');
             if (abaTrocas) {
                 const { headers, rows } = lerTabela(abaTrocas);
-                const cUsuario = acharColuna(headers, ['Usuário', 'Usuario', 'Nome']);
-                const cPlaca = acharColuna(headers, ['Placa Voke', 'PLACA VOKE', 'Placa']);
-                const cSerial = acharColuna(headers, ['Serial Voke', 'SN Voke']) || headers.find(h => normalizar(h) === 'SERIAL') || null;
-                const cPositivo = acharColuna(headers, ['Nova Máquina', 'Maquina Positivo', 'Positivo', 'Nome da Máquina', 'Modelo / Máquina', 'Modelo Máquina', 'Equipamento', 'SN Positivo']);
-                const cModelo = acharColuna(headers, ['Modelo', 'Modelo da Máquina', 'Modelo Equipamento', 'Descrição Modelo', 'Modelo / Máquina', 'Modelo Máquina', 'Marca']);
-                const cSerialMaquina = acharColuna(headers, ['SN da máquina', 'SN Máquina', 'Serial Positivo', 'SN Positivo', 'Serial da Máquina', 'Número de Série Positivo', 'Número de Série', 'Serial Máquina', 'Serial do equipamento']);
-                const cSetor = acharColuna(headers, ['Setor', 'Departamento']);
-                const cStatus = acharColuna(headers, ['Status da Troca', 'Situação da Troca', 'Status da Máquina', 'Resultado da Troca', 'Resultado', 'Status', 'Situação']);
+                const cUsuario = acharColuna(headers, ['Usuário', 'Usuario', 'Nome do colaborador', 'Colaborador', 'Nome completo', 'Funcionário', 'Funcionario', 'Nome']);
+                const cPlaca = acharColuna(headers, ['Placa Voke', 'PLACA VOKE', 'Patrimônio Voke', 'Patrimonio Voke', 'Placa do equipamento', 'Placa']);
+                const cSerial = acharColuna(headers, ['Serial Voke', 'SN Voke', 'Número de série Voke', 'Numero de serie Voke', 'Serial do equipamento Voke']) || headers.find(h => normalizar(h) === 'SERIAL') || null;
+                const cPositivo = acharColuna(headers, ['Nova Máquina', 'Máquina Positivo', 'Maquina Positivo', 'Nome da Máquina', 'Número de série Positivo', 'Numero de serie Positivo', 'SN Positivo', 'Modelo / Máquina', 'Modelo Máquina', 'Equipamento', 'Positivo']);
+                const cModelo = acharColuna(headers, ['Modelo do equipamento', 'Modelo da máquina', 'Modelo da maquina', 'Modelo Equipamento', 'Descrição Modelo', 'Modelo / Máquina', 'Modelo Máquina', 'Marca', 'Modelo']);
+                const cSerialMaquina = acharColuna(headers, ['SN da máquina', 'SN Máquina', 'Serial Positivo', 'SN Positivo', 'Serial da Máquina', 'Número de Série Positivo', 'Número de Série da Máquina', 'Número de Série', 'Serial Máquina', 'Serial do equipamento', 'Service Tag']);
+                const cSetor = acharColuna(headers, ['Setor do colaborador', 'Departamento do colaborador', 'Setor', 'Departamento', 'Área', 'Area']);
+                const cStatus = acharColuna(headers, ['Status da Troca', 'Situação da Troca', 'Status da Máquina', 'Status do atendimento', 'Resultado da Troca', 'Situação do equipamento', 'Resultado', 'Status', 'Situação']);
                 const cDataHora = acharColuna(headers, ['Data/Hora', 'Data Hora', 'Data']);
 
                 tempTrocasRealizadas = rows.map(row => {
@@ -5294,7 +5305,7 @@
                     const temIdentificador = [t.placaVoke, t.serialVoke, t.maquinaPositivo, t.serialMaquina]
                         .some(valor => valor && !['-', 'S/N', 'SN', 'N/A', 'N/D'].includes(String(valor).trim().toUpperCase()));
                     // Preserva todas as linhas válidas da aba; o sincronizador decide quais são trocas concluídas.
-                    return ehInventarioImportado || (t.usuario !== 'DESCONHECIDO' && (temIdentificador || !!t.dataHora));
+                    return ehInventarioImportado || temIdentificador || (t.usuario !== 'DESCONHECIDO' && !!t.dataHora);
                 });
                 tempTrocasRealizadas.sort((a,b) => (parseDataHora(b.dataHora)||0) - (parseDataHora(a.dataHora)||0));
                 trocasImportadas = tempTrocasRealizadas.length;
@@ -6959,7 +6970,7 @@ function sincronizarMaquinasPositivoDoHistorico() {
     origem.filter(t => {
         if (t.__importado) return false;
         const status = statusNormalizado(t);
-        return /TROCA\s*(EFETUADA|REALIZADA)/.test(status) || status === 'EFETUADA' || status === 'REALIZADA';
+        return (/TROCA/.test(status) && /(EFETUADA|REALIZADA|CONCLUIDA|CONCLUIDO)/.test(status)) || ['EFETUADA','REALIZADA','CONCLUIDA','CONCLUIDO'].includes(status);
     }).forEach((t, indiceOrigem) => {
         let nomePositivo = obter(t, ['maquinaPositivo','Positivo','nomePositivo']);
         let serialMaquina = obter(t, ['serialMaquina','serialPositivo','snPositivo','serialMaquinaPositivo','snMaquina','numeroSeriePositivo','SN da máquina','SN Máquina']);
