@@ -5388,24 +5388,24 @@
         // Inclui o inventário importado na mesma aba do relatório, sem duplicar
         // equipamentos já registrados como troca. Importação não inventa data de troca.
         const inventarioParaRelatorio = await db.ativosImportados.toArray();
-        const normalizarIdRelatorio = valor => normalizarIdentificadorImportacao(valor);
-        const idsJaExportados = new Set(trocasRealizadas.flatMap(t =>
-            [t.placaVoke, t.serialVoke, t.maquinaPositivo].map(normalizarIdRelatorio).filter(Boolean)
-        ));
         const linhasComputadores = trocasRealizadas.map(t => [
             t.usuario, t.placaVoke, t.serialVoke, t.maquinaPositivo, t.setor,
             t.status || 'TROCA EFETUADA', t.dataHora
         ]);
+        // Tudo que está nesta tabela já passou pela validação e foi gravado em
+        // ativosImportados. Não deduplicar novamente contra trocasRealizadas:
+        // isso fazia o Excel perder importações válidas aprovadas na prévia.
         inventarioParaRelatorio.forEach(item => {
             const keys = Object.keys(item || {});
-            const usuario = item[localizarColunaImportacao(keys, ['USUARIO','NOME','COLABORADOR']) || vokeKeys.usuario] || '';
-            const placa = item[localizarColunaImportacao(keys, ['PLACA VOKE','PLACA']) || vokeKeys.placa] || '';
-            const serial = item[localizarColunaImportacao(keys, ['SERIAL VOKE','SERIAL']) || vokeKeys.serial] || '';
-            const positivo = item[localizarColunaImportacao(keys, ['POSITIVO','NOME POSITIVO','PLACA POSITIVO']) || 'Positivo'] || '';
-            const setor = item[localizarColunaImportacao(keys, ['SETOR','DEPARTAMENTO']) || 'Setor'] || '';
-            const ids = [placa, serial, positivo].map(normalizarIdRelatorio).filter(Boolean);
-            if (ids.some(id => idsJaExportados.has(id))) return;
-            ids.forEach(id => idsJaExportados.add(id));
+            const ler = sinonimos => {
+                const chave = localizarColunaImportacao(keys, sinonimos);
+                return chave ? item[chave] || '' : '';
+            };
+            const usuario = ler(['USUARIO','NOME','COLABORADOR']) || item[vokeKeys.usuario] || '';
+            const placa = ler(['PLACA VOKE','PLACA']) || item[vokeKeys.placa] || '';
+            const serial = ler(['SERIAL VOKE','SERIAL']) || item[vokeKeys.serial] || '';
+            const positivo = ler(['POSITIVO','NOME POSITIVO','PLACA POSITIVO','EQUIPAMENTO POSITIVO']);
+            const setor = ler(['SETOR','DEPARTAMENTO']);
             linhasComputadores.push([usuario, placa, serial, positivo, setor, 'INVENTÁRIO IMPORTADO', '']);
         });
         criarAba(
@@ -6530,6 +6530,21 @@ function localizarColunaImportacao(chaves, sinonimos) {
     }
     return null;
 }
+function identificadoresDoAtivoImportacao(item) {
+    const chaves = Object.keys(item || {});
+    const obter = (sinonimos, fallback) => {
+        const chave = localizarColunaImportacao(chaves, sinonimos) || fallback;
+        return normalizarIdentificadorImportacao(item?.[chave]);
+    };
+    return [
+        obter(['PLACA VOKE','PLACA'], vokeKeys?.placa),
+        obter(['SERIAL VOKE','SERIAL'], vokeKeys?.serial),
+        obter(['POSITIVO','NOME POSITIVO','PLACA POSITIVO','EQUIPAMENTO POSITIVO'], 'Positivo')
+    ].filter(Boolean);
+}
+function adicionarIdentificadoresAoConjunto(conjunto, item) {
+    identificadoresDoAtivoImportacao(item).forEach(id => conjunto.add(id));
+}
 function montarRegistroImportacaoInventario(linha, colunas, chavesBase) {
     const registro = {};
     const usuario = colunas.usuario ? String(linha[colunas.usuario] ?? '').trim() : '';
@@ -6588,28 +6603,23 @@ async function prepararImportacaoInventario(event) {
             positivo: chaveExistente(['POSITIVO','NOME POSITIVO','PLACA POSITIVO'], 'Positivo'),
             setor: chaveExistente(['SETOR','DEPARTAMENTO'], 'Setor')
         };
-        const conjuntos = {
-            placa: new Set(ativosAtuais.map(item => normalizarIdentificadorImportacao(item[chavesBase.placa])).filter(Boolean)),
-            serial: new Set(ativosAtuais.map(item => normalizarIdentificadorImportacao(item[chavesBase.serial])).filter(Boolean)),
-            positivo: new Set(ativosAtuais.map(item => normalizarIdentificadorImportacao(item[chavesBase.positivo])).filter(Boolean))
-        };
+        // Valida contra toda a base operacional e importações anteriores, não apenas
+        // contra os campos da planilha-base. Assim, a prévia e a gravação usam a mesma regra.
+        const importadosAnteriores = await db.ativosImportados.toArray();
+        const conjuntos = new Set();
+        ativosAtuais.forEach(item => adicionarIdentificadoresAoConjunto(conjuntos, item));
+        importadosAnteriores.forEach(item => adicionarIdentificadoresAoConjunto(conjuntos, item));
+        trocasRealizadas.forEach(item => adicionarIdentificadoresAoConjunto(conjuntos, item));
         const novos = [];
         let duplicados = 0;
         let invalidos = 0;
         for (const linha of linhas) {
             const registro = montarRegistroImportacaoInventario(linha, colunas, chavesBase);
-            const placa = normalizarIdentificadorImportacao(registro[chavesBase.placa]);
-            const serial = normalizarIdentificadorImportacao(registro[chavesBase.serial]);
-            const positivo = normalizarIdentificadorImportacao(registro[chavesBase.positivo]);
-            if (!placa && !serial && !positivo) { invalidos++; continue; }
-            const repetido = (placa && conjuntos.placa.has(placa)) ||
-                (serial && conjuntos.serial.has(serial)) ||
-                (positivo && conjuntos.positivo.has(positivo));
-            if (repetido) { duplicados++; continue; }
+            const identificadores = identificadoresDoAtivoImportacao(registro);
+            if (!identificadores.length) { invalidos++; continue; }
+            if (identificadores.some(id => conjuntos.has(id))) { duplicados++; continue; }
             novos.push(registro);
-            if (placa) conjuntos.placa.add(placa);
-            if (serial) conjuntos.serial.add(serial);
-            if (positivo) conjuntos.positivo.add(positivo);
+            identificadores.forEach(id => conjuntos.add(id));
         }
         importacaoInventarioPendente = novos;
         const total = linhas.length;
@@ -6639,21 +6649,18 @@ async function confirmarImportacaoInventario() {
     try {
         /* Revalida contra a base no momento da gravação para evitar duplicidade por prévias antigas. */
         const atuais = await db.ativos.toArray();
-        const chaves = Object.keys(importacaoInventarioPendente[0] || {});
-        const placaKey = localizarColunaImportacao(chaves, ['PLACA VOKE','PLACA']) || vokeKeys.placa;
-        const serialKey = localizarColunaImportacao(chaves, ['SERIAL VOKE','SERIAL']) || vokeKeys.serial;
-        const positivoKey = localizarColunaImportacao(chaves, ['POSITIVO','NOME POSITIVO','PLACA POSITIVO']) || 'Positivo';
-        const placas = new Set(atuais.map(item=>normalizarIdentificadorImportacao(item[vokeKeys.placa])).filter(Boolean));
-        const seriais = new Set(atuais.map(item=>normalizarIdentificadorImportacao(item[vokeKeys.serial])).filter(Boolean));
-        const positivos = new Set(atuais.map(item=>normalizarIdentificadorImportacao(item[positivoKey])).filter(Boolean));
-        const finais = importacaoInventarioPendente.filter(item => {
-            const p=normalizarIdentificadorImportacao(item[placaKey]);
-            const s=normalizarIdentificadorImportacao(item[serialKey]);
-            const pos=normalizarIdentificadorImportacao(item[positivoKey]);
-            if ((p && placas.has(p)) || (s && seriais.has(s)) || (pos && positivos.has(pos))) return false;
-            if(p) placas.add(p); if(s) seriais.add(s); if(pos) positivos.add(pos);
-            return true;
-        });
+        const importadosAnteriores = await db.ativosImportados.toArray();
+        const conjuntos = new Set();
+        atuais.forEach(item => adicionarIdentificadoresAoConjunto(conjuntos, item));
+        importadosAnteriores.forEach(item => adicionarIdentificadoresAoConjunto(conjuntos, item));
+        trocasRealizadas.forEach(item => adicionarIdentificadoresAoConjunto(conjuntos, item));
+        const finais = [];
+        for (const item of importacaoInventarioPendente) {
+            const identificadores = identificadoresDoAtivoImportacao(item);
+            if (!identificadores.length || identificadores.some(id => conjuntos.has(id))) continue;
+            finais.push(item);
+            identificadores.forEach(id => conjuntos.add(id));
+        }
         if (finais.length) {
             await db.transaction('rw', db.ativos, db.ativosImportados, async () => {
                 await db.ativos.bulkAdd(finais);
