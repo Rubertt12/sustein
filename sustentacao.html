@@ -7071,47 +7071,40 @@ function renderizarListaControlePositivo() {
 function editarMaquinaControlePositivo(id) {
     const maquina = controleMaquinasPositivo.find(m => String(m.id) === String(id));
     if (!maquina) return showToast('Máquina não encontrada.','warning');
-    const perguntar = (rotulo, atual) => {
-        const resposta = window.prompt(rotulo, String(atual || ''));
-        return resposta === null ? null : resposta.trim();
+    const anterior = document.getElementById('modalEditarMaquinaControle');
+    if (anterior) anterior.remove();
+    const modal = document.createElement('div');
+    modal.id = 'modalEditarMaquinaControle';
+    modal.style.cssText = 'position:fixed;inset:0;z-index:99999;background:rgba(0,0,0,.62);display:flex;align-items:center;justify-content:center;padding:16px;';
+    const campo = (idCampo,label,valor) => '<label style="display:block;font-size:13px;font-weight:600;margin:10px 0 5px;">'+label+'</label><input id="'+idCampo+'" type="text" value="'+escaparControlePositivo(valor||'')+'" style="width:100%;box-sizing:border-box;padding:11px 12px;border:1px solid var(--border-color,#ccc);border-radius:9px;background:var(--card-bg,#fff);color:var(--text-primary, #222);">';
+    modal.innerHTML='<div style="width:min(520px,100%);max-height:90vh;overflow:auto;background:var(--card-bg,#fff);color:var(--text-primary,#222);border-radius:16px;padding:20px;box-shadow:0 18px 60px rgba(0,0,0,.3);"><div style="display:flex;justify-content:space-between;align-items:center;gap:12px;"><h3 style="margin:0;">Editar máquina</h3><button type="button" id="fecharModalEditarMaquina" class="ms-btn btn-secondary">Fechar</button></div>'+campo('editMaquinaModelo','Modelo / marca',maquina.modelo||maquina.maquinaPositivo)+campo('editMaquinaSN','SN da máquina',maquina.serialMaquina)+campo('editMaquinaPlaca','Placa Voke',maquina.placaVoke)+campo('editMaquinaSerialVoke','SN Voke',maquina.serialVoke)+campo('editMaquinaColaborador','Colaborador',maquina.usuarioAtual)+campo('editMaquinaSetor','Setor',maquina.setor)+'<div style="display:flex;justify-content:flex-end;gap:8px;margin-top:18px;"><button type="button" id="cancelarModalEditarMaquina" class="ms-btn btn-secondary">Cancelar</button><button type="button" id="salvarModalEditarMaquina" class="ms-btn btn-primary">Salvar alterações</button></div></div>';
+    document.body.appendChild(modal);
+    const fechar=()=>modal.remove();
+    modal.querySelector('#fecharModalEditarMaquina').onclick=fechar;
+    modal.querySelector('#cancelarModalEditarMaquina').onclick=fechar;
+    modal.querySelector('#salvarModalEditarMaquina').onclick=()=>{
+        const ler=idCampo=>document.getElementById(idCampo).value.trim();
+        const modelo=ler('editMaquinaModelo'), serialMaquina=ler('editMaquinaSN').toUpperCase(), placaVoke=ler('editMaquinaPlaca').toUpperCase(), serialVoke=ler('editMaquinaSerialVoke').toUpperCase(), colaborador=ler('editMaquinaColaborador').toUpperCase(), setor=ler('editMaquinaSetor').toUpperCase();
+        if(!modelo) return showToast('Informe o modelo ou a marca.','warning');
+        if(!serialMaquina&&!placaVoke&&!serialVoke) return showToast('Informe ao menos um identificador da máquina.','warning');
+        const identificadores=[serialMaquina,placaVoke,serialVoke].filter(Boolean).map(normalizarChaveMaquinaPositivo);
+        const conflito=controleMaquinasPositivo.find(m=>String(m.id)!==String(maquina.id)&&[m.serialMaquina,m.placaVoke,m.serialVoke].filter(Boolean).some(v=>identificadores.includes(normalizarChaveMaquinaPositivo(v))));
+        if(conflito) return showToast('Esse número de série ou placa já está cadastrado em outra máquina.','warning');
+        maquina.modelo=modelo.toUpperCase();
+        maquina.maquinaPositivo=maquina.maquinaPositivo||modelo.toUpperCase();
+        maquina.serialMaquina=serialMaquina;
+        maquina.placaVoke=placaVoke;
+        maquina.serialVoke=serialVoke;
+        if(maquina.status==='EM_USO'){maquina.usuarioAtual=colaborador;maquina.setor=setor;}
+        maquina.historico=maquina.historico||[];
+        maquina.historico.push({tipo:'EDICAO_CADASTRO',usuario:maquina.usuarioAtual||'',setor:maquina.setor||'',dataHora:new Date().toISOString().slice(0,10),observacao:'Cadastro do equipamento editado manualmente.'});
+        salvarControleMaquinasPositivo();
+        atualizarControleMaquinasPositivo();
+        fechar();
+        showToast('Dados da máquina atualizados.','success');
     };
-    const modelo = perguntar('Modelo / marca:', maquina.modelo || maquina.maquinaPositivo);
-    if (modelo === null) return;
-    const serialMaquina = perguntar('SN da máquina:', maquina.serialMaquina);
-    if (serialMaquina === null) return;
-    const placaVoke = perguntar('Placa Voke:', maquina.placaVoke);
-    if (placaVoke === null) return;
-    const serialVoke = perguntar('SN Voke:', maquina.serialVoke);
-    if (serialVoke === null) return;
-    const colaborador = perguntar('Colaborador:', maquina.usuarioAtual);
-    if (colaborador === null) return;
-    const setor = perguntar('Setor:', maquina.setor);
-    if (setor === null) return;
-    const identificadores = [serialMaquina,placaVoke,serialVoke].filter(Boolean).map(normalizarChaveMaquinaPositivo);
-    const conflito = controleMaquinasPositivo.find(m => m.id !== maquina.id &&
-        [m.serialMaquina,m.placaVoke,m.serialVoke].filter(Boolean).some(v => identificadores.includes(normalizarChaveMaquinaPositivo(v))));
-    if (conflito) return showToast('Esse número de série ou placa já está cadastrado em outra máquina.','warning');
-    maquina.modelo = modelo.toUpperCase();
-    maquina.maquinaPositivo = maquina.maquinaPositivo || modelo.toUpperCase();
-    maquina.serialMaquina = serialMaquina.toUpperCase();
-    maquina.placaVoke = placaVoke.toUpperCase();
-    maquina.serialVoke = serialVoke.toUpperCase();
-    if (maquina.status === 'EM_USO') {
-        maquina.usuarioAtual = colaborador.toUpperCase();
-        maquina.setor = setor.toUpperCase();
-    }
-    maquina.historico = maquina.historico || [];
-    maquina.historico.push({
-        tipo:'EDICAO_CADASTRO',
-        usuario:maquina.usuarioAtual || '',
-        setor:maquina.setor || '',
-        dataHora:new Date().toISOString().slice(0,10),
-        observacao:'Cadastro do equipamento editado manualmente.'
-    });
-    salvarControleMaquinasPositivo();
-    atualizarControleMaquinasPositivo();
-    showToast('Dados da máquina atualizados.','success');
 }
+window.editarMaquinaControlePositivo = editarMaquinaControlePositivo;
 function adicionarMaquinaManualEstoque() {
     const modelo = document.getElementById('estoqueManualModelo').value.trim();
     const serialMaquina = document.getElementById('estoqueManualSN').value.trim().toUpperCase();
