@@ -5111,7 +5111,7 @@
                         status: String(o[cStatus] || 'TROCA EFETUADA'),
                         dataHora: o[cDataHora] || ''
                     };
-                }).filter(t => t.usuario !== 'DESCONHECIDO' && t.dataHora);
+                }).filter(t => t.usuario !== 'DESCONHECIDO' && (t.dataHora || String(t.status || '').toUpperCase().includes('IMPORTADO')));
                 tempTrocasRealizadas.sort((a,b) => (parseDataHora(b.dataHora)||0) - (parseDataHora(a.dataHora)||0));
                 trocasImportadas = tempTrocasRealizadas.length;
             }
@@ -5382,9 +5382,32 @@
             XLSX.utils.book_append_sheet(wb, ws, nome);
         };
 
+        // Inclui o inventário importado na mesma aba do relatório, sem duplicar
+        // equipamentos já registrados como troca. Importação não inventa data de troca.
+        const inventarioParaRelatorio = await db.ativosImportados.toArray();
+        const normalizarIdRelatorio = valor => normalizarIdentificadorImportacao(valor);
+        const idsJaExportados = new Set(trocasRealizadas.flatMap(t =>
+            [t.placaVoke, t.serialVoke, t.maquinaPositivo].map(normalizarIdRelatorio).filter(Boolean)
+        ));
+        const linhasComputadores = trocasRealizadas.map(t => [
+            t.usuario, t.placaVoke, t.serialVoke, t.maquinaPositivo, t.setor,
+            t.status || 'TROCA EFETUADA', t.dataHora
+        ]);
+        inventarioParaRelatorio.forEach(item => {
+            const keys = Object.keys(item || {});
+            const usuario = item[localizarColunaImportacao(keys, ['USUARIO','NOME','COLABORADOR']) || vokeKeys.usuario] || '';
+            const placa = item[localizarColunaImportacao(keys, ['PLACA VOKE','PLACA']) || vokeKeys.placa] || '';
+            const serial = item[localizarColunaImportacao(keys, ['SERIAL VOKE','SERIAL']) || vokeKeys.serial] || '';
+            const positivo = item[localizarColunaImportacao(keys, ['POSITIVO','NOME POSITIVO','PLACA POSITIVO']) || 'Positivo'] || '';
+            const setor = item[localizarColunaImportacao(keys, ['SETOR','DEPARTAMENTO']) || 'Setor'] || '';
+            const ids = [placa, serial, positivo].map(normalizarIdRelatorio).filter(Boolean);
+            if (ids.some(id => idsJaExportados.has(id))) return;
+            ids.forEach(id => idsJaExportados.add(id));
+            linhasComputadores.push([usuario, placa, serial, positivo, setor, 'INVENTÁRIO IMPORTADO', '']);
+        });
         criarAba(
             ['Usuário','Placa Voke','Serial Voke','Nova Máquina','Setor','Status','Data/Hora'],
-            trocasRealizadas.map(t => [t.usuario,t.placaVoke,t.serialVoke,t.maquinaPositivo,t.setor,t.status || 'TROCA EFETUADA',t.dataHora]),
+            linhasComputadores,
             'Trocas Computadores'
         );
         criarAba(
@@ -6641,7 +6664,16 @@ async function confirmarImportacaoInventario() {
         document.getElementById('uploadInventarioMassa').value = '';
         inventarioImportadoRelatorioCache = await db.ativosImportados.toArray();
         if (typeof atualizarDashboard === 'function') await atualizarDashboard();
-        if (typeof showToast === 'function') showToast(finais.length + ' ativo(s) importado(s) com sucesso! Relatório e KPIs atualizados.', 'success');
+        // Atualiza o arquivo Relatorio_Sustentacao.xlsx assim que a importação é confirmada.
+        // Se a pasta/permissão ainda não estiver configurada, o aviso do autoSaveReport orienta a sincronização.
+        const relatorioSalvo = await autoSaveReport();
+        if (typeof showToast === 'function') {
+            showToast(
+                finais.length + ' ativo(s) importado(s). ' +
+                (relatorioSalvo ? 'Relatório Sustentação atualizado.' : 'Dados gravados no sistema; sincronize o Relatório Sustentação para atualizar o Excel.'),
+                relatorioSalvo ? 'success' : 'warning'
+            );
+        }
     } catch (erro) {
         console.error('Falha ao gravar inventário importado:', erro);
         mensagem.textContent = 'Falha ao gravar os registros: ' + (erro.message || 'erro inesperado');
