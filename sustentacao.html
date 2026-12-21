@@ -7052,14 +7052,19 @@ function importarCentrosCustoIndividuaisDaPlanilha(workbook){
     const cab=linhas[0].map(normalizar);
     const iK=cab.findIndex(v=>v.includes('CHAVE'));
     const iC=cab.findIndex(v=>v.includes('CENTRO')&&v.includes('CUSTO'));
+    const iS=cab.findIndex(v=>v==='SETOR'||v==='DEPARTAMENTO');
     if(iK<0||iC<0)return false;
     const mapa=obterCentrosCustoIndividuaisPersistidos();
+    const opcoesSetor=obterCentrosCustoPorSetor();
     linhas.slice(1).forEach(l=>{
         const chave=String(l[iK]||'').trim();
         const cc=String(l[iC]||'').trim().toLocaleUpperCase('pt-BR');
+        const setor=iS>=0?normalizarSetorCentroCusto(l[iS]):'';
         if(chave&&cc)mapa[chave]=cc;
+        if(setor&&cc)opcoesSetor[setor]=[...new Set([...(opcoesSetor[setor]||[]),cc])];
     });
     localStorage.setItem(CENTRO_CUSTO_MAQUINA_KEY,JSON.stringify(mapa));
+    salvarCentrosCustoPorSetor(opcoesSetor);
     reaplicarCentrosCustoIndividuaisPersistidos();
     salvarControleMaquinasPositivo();
     return true;
@@ -7272,7 +7277,7 @@ function renderizarListaControlePositivo() {
         head.innerHTML='<tr><th>Modelo</th><th>SN da máquina</th><th>Placa Voke</th><th>SN Voke</th><th>Colaborador</th><th>Setor</th><th>Centro de custo</th><th>Ações</th></tr>';
         body.innerHTML=listaPagina.map(m=>{
             const indiceReal=controleMaquinasPositivo.indexOf(m);
-            return '<tr><td><b>'+escaparControlePositivo(m.modelo || m.maquinaPositivo || '-')+'</b></td><td>'+escaparControlePositivo(m.serialMaquina||'-')+'</td><td>'+escaparControlePositivo(m.placaVoke||'-')+'</td><td>'+escaparControlePositivo(m.serialVoke||'-')+'</td><td>'+escaparControlePositivo(m.usuarioAtual||'-')+'</td><td>'+escaparControlePositivo(m.setor||'-')+'</td><td>'+'<select data-cc-indice="'+indiceReal+'" aria-label="Centro de custo" style="max-width:190px;min-height:34px;border:1px solid var(--border-color);border-radius:7px;padding:5px;background:var(--card-bg);color:var(--text-primary);"><option value="">Selecionar CC...</option>'+obterOpcoesCentroCusto(m.setor).map(cc=>'<option value="'+escaparControlePositivo(cc)+'" '+(String(m.centroCusto||'').toUpperCase()===String(cc).toUpperCase()?'selected':'')+'>'+escaparControlePositivo(cc)+'</option>').join('')+'<option value="__NOVO_CC__">+ Cadastrar novo CC</option></select>'+'</td><td><button type="button" class="ms-btn btn-secondary" style="padding:6px 10px;font-size:12px;" data-editar-indice="'+indiceReal+'"><span class="material-symbols-rounded">edit</span> Editar</button> <button type="button" class="ms-btn btn-danger" style="padding:6px 10px;font-size:12px;margin-left:4px;" data-excluir-maquina="1" data-excluir-indice="'+indiceReal+'">Excluir</button></td></tr>';
+            return '<tr><td><b>'+escaparControlePositivo(m.modelo || m.maquinaPositivo || '-')+'</b></td><td>'+escaparControlePositivo(m.serialMaquina||'-')+'</td><td>'+escaparControlePositivo(m.placaVoke||'-')+'</td><td>'+escaparControlePositivo(m.serialVoke||'-')+'</td><td>'+escaparControlePositivo(m.usuarioAtual||'-')+'</td><td>'+escaparControlePositivo(m.setor||'-')+'</td><td>'+'<select data-cc-indice="'+indiceReal+'" aria-label="Centro de custo" style="max-width:190px;min-height:34px;border:1px solid var(--border-color);border-radius:7px;padding:5px;background:var(--card-bg);color:var(--text-primary);"><option value="">Selecionar CC...</option>'+[...new Set([...obterOpcoesCentroCusto(m.setor),String(m.centroCusto||'').trim()].filter(Boolean))].map(cc=>'<option value="'+escaparControlePositivo(cc)+'" '+(String(m.centroCusto||'').toUpperCase()===String(cc).toUpperCase()?'selected':'')+'>'+escaparControlePositivo(cc)+'</option>').join('')+'<option value="__NOVO_CC__">+ Cadastrar novo CC</option></select>'+'</td><td><button type="button" class="ms-btn btn-secondary" style="padding:6px 10px;font-size:12px;" data-editar-indice="'+indiceReal+'"><span class="material-symbols-rounded">edit</span> Editar</button> <button type="button" class="ms-btn btn-danger" style="padding:6px 10px;font-size:12px;margin-left:4px;" data-excluir-maquina="1" data-excluir-indice="'+indiceReal+'">Excluir</button></td></tr>';
         }).join('');
         linhas=lista;
         body.querySelectorAll('[data-cc-indice]').forEach(sel=>sel.addEventListener('change',()=>{
