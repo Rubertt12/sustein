@@ -6936,7 +6936,8 @@ function inicializarControleMaquinasPositivo() {
     ['devolucaoData','estoqueDataEntrega'].forEach(id => { const el=document.getElementById(id); if(el && !el.value) el.value=hoje; });
 }
 function sincronizarMaquinasPositivoDoHistorico() {
-    // Fonte única: todos os registros concluídos da aba Relatório > Computadores.
+    // Uma linha do relatório = uma máquina/troca. Não agrupar por SN/placa,
+    // pois identificadores repetidos/incompletos não podem esconder outras trocas.
     const origem = Array.isArray(trocasRealizadas) ? trocasRealizadas : [];
     const norm = v => String(v ?? '').trim();
     const clean = v => norm(v).normalize('NFD').replace(/[\u0300-\u036f]/g,'').toUpperCase();
@@ -6952,93 +6953,61 @@ function sincronizarMaquinasPositivoDoHistorico() {
         return st.includes('TROCA EFETUADA') || st.includes('TROCA REALIZADA') ||
             st === 'EFETUADA' || st === 'REALIZADA';
     });
-    let alterado = false, adicionadas = 0;
-    const chavesProcessadas = new Set();
+    let adicionadas = 0;
+    const idsAtuais = new Set();
 
     concluidas.forEach((t, indice) => {
         let serialMaquina = obter(t, ['serialMaquina','serialPositivo','snPositivo','serialMaquinaPositivo','snMaquina','numeroSeriePositivo','SN da máquina','SN Máquina']);
         const nomeMaquina = obter(t, ['maquinaPositivo','Positivo','nomePositivo']);
-        const placaVokeOrigem = obter(t, ['placaVoke','PLACA VOKE','Placa Voke','placa']);
-        const serialVokeOrigem = obter(t, ['serialVoke','SERIAL VOKE','Serial Voke','serial']);
         const serialCandidato = serialMaquina || nomeMaquina;
-        const snPositivo = /^[A-Z0-9]{7,}$/i.test(serialCandidato) && /[A-Z]/i.test(serialCandidato) && /\d/.test(serialCandidato)
-            ? serialCandidato : '';
+        const snPositivo = /^[A-Z0-9]{7,}$/i.test(serialCandidato) && /[A-Z]/i.test(serialCandidato) && /\d/.test(serialCandidato) ? serialCandidato : '';
         const modeloOrigem = obter(t, ['modelo','modeloMaquina','modeloEquipamento','descricaoModelo','model','Modelo']);
-        const ehPositivo = !!snPositivo || clean(modeloOrigem).includes('POSITIVO') ||
-            clean(nomeMaquina).includes('POSITIVO');
-        // Positivo é identificado pelo próprio SN; dados Voke não entram na chave nem no cadastro.
-        const placaVoke = ehPositivo ? '' : placaVokeOrigem;
-        const serialVoke = ehPositivo ? '' : serialVokeOrigem;
-        serialMaquina = ehPositivo ? (snPositivo || serialMaquina) : serialMaquina;
+        const ehPositivo = !!snPositivo || clean(modeloOrigem).includes('POSITIVO') || clean(nomeMaquina).includes('POSITIVO');
+        if (ehPositivo) serialMaquina = snPositivo || serialMaquina;
+        const placaVoke = ehPositivo ? '' : obter(t, ['placaVoke','PLACA VOKE','Placa Voke','placa']);
+        const serialVoke = ehPositivo ? '' : obter(t, ['serialVoke','SERIAL VOKE','Serial Voke','serial']);
         const modelo = modeloOrigem || (ehPositivo ? 'Positivo' : 'Modelo não informado');
         const usuario = obter(t, ['usuario','Usuario','colaborador','nomeUsuario']);
         const setor = obter(t, ['setor','Setor','departamento']);
-        const ids = ehPositivo
-            ? (serialMaquina ? ['POS-SN-' + normalizarChaveMaquinaPositivo(serialMaquina)] : [])
-            : [
-                serialVoke && 'VOKE-SN-' + normalizarChaveMaquinaPositivo(serialVoke),
-                placaVoke && 'VOKE-PL-' + normalizarChaveMaquinaPositivo(placaVoke),
-                serialMaquina && 'MACHINE-SN-' + normalizarChaveMaquinaPositivo(serialMaquina)
-              ].filter(Boolean);
-        // Sem identificador confiável, mantém a linha individual usando seus dados de relatório.
-        const chave = ids[0] || 'REL-' + normalizarChaveMaquinaPositivo([
-            usuario, setor, modelo, norm(t.dataHora || t.data), indice
+        const dataHora = norm(t.dataHora || t.data);
+        // Índice da linha faz parte da chave: nenhuma troca é descartada por colisão de SN/placa.
+        const id = 'REL-LINHA-' + normalizarChaveMaquinaPositivo([
+            indice, serialMaquina, placaVoke, serialVoke, usuario, setor, modelo, dataHora
         ].join('|'));
-        if (ids.some(id => chavesProcessadas.has(id))) return;
-        ids.forEach(id => chavesProcessadas.add(id));
-
-        let maquina = controleMaquinasPositivo.find(m => {
-            if (ehPositivo) return serialMaquina &&
-                normalizarChaveMaquinaPositivo(m.serialMaquina) === normalizarChaveMaquinaPositivo(serialMaquina);
-            return (serialVoke && normalizarChaveMaquinaPositivo(m.serialVoke) === normalizarChaveMaquinaPositivo(serialVoke)) ||
-                (placaVoke && normalizarChaveMaquinaPositivo(m.placaVoke) === normalizarChaveMaquinaPositivo(placaVoke)) ||
-                (serialMaquina && normalizarChaveMaquinaPositivo(m.serialMaquina) === normalizarChaveMaquinaPositivo(serialMaquina)) ||
-                String(m.id) === chave;
-        });
-
+        idsAtuais.add(id);
+        let maquina = controleMaquinasPositivo.find(m => String(m.id) === id);
         if (!maquina) {
-            controleMaquinasPositivo.push({
-                id: chave, tipoEquipamento: ehPositivo ? 'POSITIVO' : 'VOKE',
+            maquina = {
+                id, tipoEquipamento: ehPositivo ? 'POSITIVO' : 'VOKE',
                 maquinaPositivo: ehPositivo ? (serialMaquina || nomeMaquina) : '',
                 modelo, serialMaquina: serialMaquina || '',
                 usuarioAtual: usuario, setor, placaVoke, serialVoke,
                 status: 'EM_USO', origemRelatorio: true,
                 historico: [{
-                    tipo: 'ENTREGA_INICIAL', usuario, setor,
-                    dataHora: norm(t.dataHora || t.data),
-                    observacao: 'Sincronizado automaticamente do relatório de trocas efetuadas do Sustein.'
+                    tipo: 'ENTREGA_INICIAL', usuario, setor, dataHora,
+                    observacao: 'Registro importado da lista completa de trocas efetuadas do relatório.'
                 }]
-            });
-            adicionadas++; alterado = true; return;
+            };
+            controleMaquinasPositivo.push(maquina);
+            adicionadas++;
+        } else {
+            // Mantém status de estoque e dados editados localmente; atualiza apenas campos vazios.
+            maquina.origemRelatorio = true;
+            if (!maquina.modelo) maquina.modelo = modelo;
+            if (!maquina.serialMaquina) maquina.serialMaquina = serialMaquina;
+            if (!maquina.usuarioAtual && maquina.status === 'EM_USO') maquina.usuarioAtual = usuario;
+            if (!maquina.setor && maquina.status === 'EM_USO') maquina.setor = setor;
+            if (!ehPositivo) {
+                if (!maquina.placaVoke) maquina.placaVoke = placaVoke;
+                if (!maquina.serialVoke) maquina.serialVoke = serialVoke;
+            } else {
+                maquina.placaVoke = '';
+                maquina.serialVoke = '';
+                maquina.tipoEquipamento = 'POSITIVO';
+            }
         }
-
-        const ultimoEvento = (maquina.historico || []).slice().reverse().find(h =>
-            ['DEVOLUCAO','NOVA_ENTREGA'].includes(h.tipo)
-        );
-        const campos = { modelo, serialMaquina: serialMaquina || '', placaVoke, serialVoke };
-        if (ehPositivo) {
-            campos.placaVoke = '';
-            campos.serialVoke = '';
-            maquina.tipoEquipamento = 'POSITIVO';
-        }
-        Object.entries(campos).forEach(([k,v]) => {
-            if (v !== undefined && maquina[k] !== v) { maquina[k] = v; alterado = true; }
-        });
-        if (ehPositivo && maquina.maquinaPositivo !== serialMaquina) {
-            maquina.maquinaPositivo = serialMaquina || nomeMaquina; alterado = true;
-        }
-        // Atualiza colaborador apenas quando não há devolução local posterior.
-        if (ultimoEvento?.tipo !== 'DEVOLUCAO') {
-            if (usuario && maquina.usuarioAtual !== usuario) { maquina.usuarioAtual = usuario; alterado = true; }
-            if (setor && maquina.setor !== setor) { maquina.setor = setor; alterado = true; }
-            if (maquina.status !== 'EM_USO') { maquina.status = 'EM_USO'; alterado = true; }
-        } else if (maquina.status !== 'ESTOQUE_TI') {
-            maquina.status = 'ESTOQUE_TI'; alterado = true;
-        }
-        maquina.origemRelatorio = true;
     });
-
-    if (alterado) salvarControleMaquinasPositivo();
+    if (adicionadas) salvarControleMaquinasPositivo();
     return adicionadas;
 }
 function atualizarControleMaquinasPositivo() {
@@ -7075,47 +7044,63 @@ function renderizarListaControlePositivo() {
         const lista=controleMaquinasPositivo.filter(m=>m.status===status);
         head.innerHTML='<tr><th>Modelo</th><th>SN da máquina</th><th>Placa Voke</th><th>SN Voke</th><th>Colaborador</th><th>Setor</th><th>Ações</th></tr>';
         body.innerHTML=lista.map(m=>{
-            return '<tr><td><b>'+escaparControlePositivo(m.modelo || m.maquinaPositivo || '-')+'</b></td><td>'+escaparControlePositivo(m.serialMaquina||'-')+'</td><td>'+escaparControlePositivo(m.placaVoke||'-')+'</td><td>'+escaparControlePositivo(m.serialVoke||'-')+'</td><td>'+escaparControlePositivo(m.usuarioAtual||'-')+'</td><td>'+escaparControlePositivo(m.setor||'-')+'</td><td><button type="button" class="ms-btn btn-secondary" style="padding:6px 10px;font-size:12px;" onclick="editarMaquinaControlePositivo(' + JSON.stringify(String(m.id)) + ')"><span class="material-symbols-rounded">edit</span> Editar</button></td></tr>';
+            return '<tr><td><b>'+escaparControlePositivo(m.modelo || m.maquinaPositivo || '-')+'</b></td><td>'+escaparControlePositivo(m.serialMaquina||'-')+'</td><td>'+escaparControlePositivo(m.placaVoke||'-')+'</td><td>'+escaparControlePositivo(m.serialVoke||'-')+'</td><td>'+escaparControlePositivo(m.usuarioAtual||'-')+'</td><td>'+escaparControlePositivo(m.setor||'-')+'</td><td><button type="button" class="ms-btn btn-secondary" style="padding:6px 10px;font-size:12px;" data-editar-maquina="'+escaparControlePositivo(m.id)+'"><span class="material-symbols-rounded">edit</span> Editar</button></td></tr>';
         }).join('');
         linhas=lista;
+        body.querySelectorAll('[data-editar-maquina]').forEach(btn=>btn.addEventListener('click',()=>editarMaquinaControlePositivo(btn.getAttribute('data-editar-maquina'))));
     }
     empty.style.display=linhas.length?'none':'flex';
 }
 function editarMaquinaControlePositivo(id) {
     const maquina = controleMaquinasPositivo.find(m => String(m.id) === String(id));
-    if (!maquina) return showToast('Máquina não encontrada.','warning');
-    const anterior = document.getElementById('modalEditarMaquinaControle');
-    if (anterior) anterior.remove();
+    if (!maquina) { showToast('Máquina não encontrada. Atualize a lista e tente novamente.','warning'); return; }
+    document.getElementById('modalEditarMaquinaControle')?.remove();
     const modal = document.createElement('div');
     modal.id = 'modalEditarMaquinaControle';
-    modal.style.cssText = 'position:fixed;inset:0;z-index:99999;background:rgba(0,0,0,.62);display:flex;align-items:center;justify-content:center;padding:16px;';
-    const campo = (idCampo,label,valor) => '<label style="display:block;font-size:13px;font-weight:600;margin:10px 0 5px;">'+label+'</label><input id="'+idCampo+'" type="text" value="'+escaparControlePositivo(valor||'')+'" style="width:100%;box-sizing:border-box;padding:11px 12px;border:1px solid var(--border-color,#ccc);border-radius:9px;background:var(--card-bg,#fff);color:var(--text-primary, #222);">';
-    modal.innerHTML='<div style="width:min(520px,100%);max-height:90vh;overflow:auto;background:var(--card-bg,#fff);color:var(--text-primary,#222);border-radius:16px;padding:20px;box-shadow:0 18px 60px rgba(0,0,0,.3);"><div style="display:flex;justify-content:space-between;align-items:center;gap:12px;"><h3 style="margin:0;">Editar máquina</h3><button type="button" id="fecharModalEditarMaquina" class="ms-btn btn-secondary">Fechar</button></div>'+campo('editMaquinaModelo','Modelo / marca',maquina.modelo||maquina.maquinaPositivo)+campo('editMaquinaSN','SN da máquina',maquina.serialMaquina)+campo('editMaquinaPlaca','Placa Voke',maquina.placaVoke)+campo('editMaquinaSerialVoke','SN Voke',maquina.serialVoke)+campo('editMaquinaColaborador','Colaborador',maquina.usuarioAtual)+campo('editMaquinaSetor','Setor',maquina.setor)+'<div style="display:flex;justify-content:flex-end;gap:8px;margin-top:18px;"><button type="button" id="cancelarModalEditarMaquina" class="ms-btn btn-secondary">Cancelar</button><button type="button" id="salvarModalEditarMaquina" class="ms-btn btn-primary">Salvar alterações</button></div></div>';
+    modal.style.cssText = 'position:fixed;inset:0;z-index:2147483000;background:rgba(0,0,0,.72);display:flex;align-items:center;justify-content:center;padding:12px;box-sizing:border-box;';
+    const esc = escaparControlePositivo;
+    const campo = (idCampo,label,valor) => '<label for="'+idCampo+'" style="display:block;font-size:13px;font-weight:700;margin:12px 0 5px;">'+label+'</label><input id="'+idCampo+'" type="text" value="'+esc(valor||'')+'" style="display:block;width:100%;min-height:44px;box-sizing:border-box;padding:10px 12px;border:1px solid #9ca3af;border-radius:9px;background:#fff;color:#111;font-size:16px;">';
+    modal.innerHTML = '<div style="width:min(560px,100%);max-height:92vh;overflow:auto;background:#fff;color:#111;border-radius:14px;padding:18px;box-sizing:border-box;box-shadow:0 18px 60px rgba(0,0,0,.35);"><div style="display:flex;justify-content:space-between;align-items:center;gap:10px;"><h3 style="margin:0;font-size:19px;">Editar equipamento</h3><button type="button" data-fechar style="padding:9px 12px;border:0;border-radius:8px;">Fechar</button></div>'+
+        campo('editMaquinaModelo','Modelo / marca',maquina.modelo||maquina.maquinaPositivo)+
+        campo('editMaquinaSN','SN da máquina',maquina.serialMaquina)+
+        campo('editMaquinaPlaca','Placa Voke',maquina.placaVoke)+
+        campo('editMaquinaSerialVoke','SN Voke',maquina.serialVoke)+
+        campo('editMaquinaColaborador','Colaborador',maquina.usuarioAtual)+
+        campo('editMaquinaSetor','Setor',maquina.setor)+
+        '<div style="display:flex;justify-content:flex-end;gap:10px;margin-top:18px;"><button type="button" data-cancelar style="padding:11px 16px;border:1px solid #aaa;border-radius:9px;background:#f3f4f6;color:#111;">Cancelar</button><button type="button" data-salvar style="padding:11px 16px;border:0;border-radius:9px;background:#167f89;color:#fff;font-weight:700;">Salvar alterações</button></div></div>';
     document.body.appendChild(modal);
-    const fechar=()=>modal.remove();
-    modal.querySelector('#fecharModalEditarMaquina').onclick=fechar;
-    modal.querySelector('#cancelarModalEditarMaquina').onclick=fechar;
-    modal.querySelector('#salvarModalEditarMaquina').onclick=()=>{
-        const ler=idCampo=>document.getElementById(idCampo).value.trim();
-        const modelo=ler('editMaquinaModelo'), serialMaquina=ler('editMaquinaSN').toUpperCase(), placaVoke=ler('editMaquinaPlaca').toUpperCase(), serialVoke=ler('editMaquinaSerialVoke').toUpperCase(), colaborador=ler('editMaquinaColaborador').toUpperCase(), setor=ler('editMaquinaSetor').toUpperCase();
-        if(!modelo) return showToast('Informe o modelo ou a marca.','warning');
-        if(!serialMaquina&&!placaVoke&&!serialVoke) return showToast('Informe ao menos um identificador da máquina.','warning');
-        const identificadores=[serialMaquina,placaVoke,serialVoke].filter(Boolean).map(normalizarChaveMaquinaPositivo);
-        const conflito=controleMaquinasPositivo.find(m=>String(m.id)!==String(maquina.id)&&[m.serialMaquina,m.placaVoke,m.serialVoke].filter(Boolean).some(v=>identificadores.includes(normalizarChaveMaquinaPositivo(v))));
-        if(conflito) return showToast('Esse número de série ou placa já está cadastrado em outra máquina.','warning');
+    const fechar = () => modal.remove();
+    modal.querySelector('[data-fechar]').addEventListener('click',fechar);
+    modal.querySelector('[data-cancelar]').addEventListener('click',fechar);
+    modal.addEventListener('click',e=>{ if(e.target===modal) fechar(); });
+    modal.querySelector('[data-salvar]').addEventListener('click',()=>{
+        const ler = campoId => modal.querySelector('#'+campoId).value.trim();
+        const modelo=ler('editMaquinaModelo');
+        const serialMaquina=ler('editMaquinaSN').toUpperCase();
+        const placaVoke=ler('editMaquinaPlaca').toUpperCase();
+        const serialVoke=ler('editMaquinaSerialVoke').toUpperCase();
+        const colaborador=ler('editMaquinaColaborador').toUpperCase();
+        const setor=ler('editMaquinaSetor').toUpperCase();
+        if(!modelo){showToast('Informe o modelo ou a marca.','warning');return;}
+        const ehPositivo=cleanTextoMaquina(modelo).includes('POSITIVO');
+        if(ehPositivo && !serialMaquina){showToast('Informe o SN da máquina Positivo.','warning');return;}
+        if(!ehPositivo && !serialMaquina && !placaVoke && !serialVoke){showToast('Informe ao menos um identificador da máquina.','warning');return;}
         maquina.modelo=modelo.toUpperCase();
-        maquina.maquinaPositivo=maquina.maquinaPositivo||modelo.toUpperCase();
         maquina.serialMaquina=serialMaquina;
-        maquina.placaVoke=placaVoke;
-        maquina.serialVoke=serialVoke;
-        maquina.usuarioAtual=colaborador;maquina.setor=setor;
+        maquina.placaVoke=ehPositivo?'':placaVoke;
+        maquina.serialVoke=ehPositivo?'':serialVoke;
+        maquina.tipoEquipamento=ehPositivo?'POSITIVO':'VOKE';
+        maquina.maquinaPositivo=ehPositivo?serialMaquina:'';
+        maquina.usuarioAtual=colaborador;
+        maquina.setor=setor;
         maquina.historico=maquina.historico||[];
-        maquina.historico.push({tipo:'EDICAO_CADASTRO',usuario:maquina.usuarioAtual||'',setor:maquina.setor||'',dataHora:new Date().toISOString().slice(0,10),observacao:'Cadastro do equipamento editado manualmente.'});
+        maquina.historico.push({tipo:'EDICAO_CADASTRO',usuario:colaborador,setor,dataHora:new Date().toISOString().slice(0,10),observacao:'Cadastro do equipamento editado manualmente.'});
         salvarControleMaquinasPositivo();
+        renderizarListaControlePositivo();
         atualizarControleMaquinasPositivo();
         fechar();
         showToast('Dados da máquina atualizados.','success');
-    };
+    });
 }
 window.editarMaquinaControlePositivo = editarMaquinaControlePositivo;
 function adicionarMaquinaManualEstoque() {
