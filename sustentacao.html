@@ -2457,7 +2457,6 @@
 
     function obterRegistrosComputadoresRelatorio() {
         const registros = trocasRealizadas.map((item, index) => ({ ...item, __importado: false, __trocaIndex: index }));
-        const nomes = new Set(registros.map(item => normalizarNomeRelatorio(item.usuario)).filter(Boolean));
         const ids = new Set(registros.flatMap(item => [item.placaVoke, item.serialVoke, item.maquinaPositivo].map(normalizarIdentificadorImportacao)).filter(Boolean));
         inventarioImportadoRelatorioCache.forEach(item => {
             const chaves = Object.keys(item || {});
@@ -2466,13 +2465,14 @@
             const serial = String(item[localizarColunaImportacao(chaves, ['SERIAL VOKE','SERIAL']) || vokeKeys.serial] || '').trim();
             const positivo = String(item[localizarColunaImportacao(chaves, ['POSITIVO','NOME POSITIVO','PLACA POSITIVO']) || 'Positivo'] || '').trim();
             const setor = String(item[localizarColunaImportacao(chaves, ['SETOR','DEPARTAMENTO']) || 'Setor'] || '').trim();
-            const nome = normalizarNomeRelatorio(usuario);
             const identificadores = [placa, serial, positivo].map(normalizarIdentificadorImportacao).filter(Boolean);
-            if ((nome && nomes.has(nome)) || identificadores.some(id => ids.has(id))) return;
-            if (nome) nomes.add(nome);
+            // Evita repetir o mesmo equipamento, mas não descarta outro ativo do mesmo usuário.
+            if (identificadores.some(id => ids.has(id))) return;
             identificadores.forEach(id => ids.add(id));
             registros.push({id:item.id, usuario, placaVoke:placa, serialVoke:serial, maquinaPositivo:positivo, setor, dataHora:'', status:'IMPORTADO', __importado:true, __trocaIndex:-1});
         });
+        // Importados e importados já editados aparecem antes das trocas comuns.
+        registros.sort((a, b) => Number(!!(b.__importado || b.importadoNovo)) - Number(!!(a.__importado || a.importadoNovo)));
         return registros;
     }
 
@@ -4755,6 +4755,9 @@
         }
         );
 
+        const totalPaginas = Math.max(1, Math.ceil(dadosFiltrados.length / itensPorPagina));
+        if (paginaAtual > totalPaginas) paginaAtual = totalPaginas;
+        if (paginaAtual < 1) paginaAtual = 1;
         const inicio = (paginaAtual - 1) * itensPorPagina;
         const fim = inicio + itensPorPagina;
         const itensPaginados = dadosFiltrados.slice(inicio, fim);
