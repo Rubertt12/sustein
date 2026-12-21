@@ -6943,7 +6943,7 @@ let controleMaquinasPositivo = [];
 let abaControlePositivoAtual = 'uso';
 
 function normalizarChaveMaquinaPositivo(valor) {
-    return String(valor || '').normalize('NFD').replace(/[\\u0300-\\u036f]/g,'').trim().replace(/\\s+/g,'').toUpperCase();
+    return String(valor || '').normalize('NFD').replace(/[\u0300-\u036f]/g,'').trim().replace(/\s+/g,'').toUpperCase();
 }
 function escaparControlePositivo(valor) {
     return String(valor ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -6985,8 +6985,8 @@ function inicializarControleMaquinasPositivo() {
 }
 const CENTRO_CUSTO_SETOR_KEY = 'susteinCentroCustoPorSetor_v1';
 function normalizarSetorCentroCusto(valor) {
-    return String(valor || '').normalize('NFD').replace(/[\\u0300-\\u036f]/g,'')
-        .trim().replace(/\\s+/g,' ').toLocaleUpperCase('pt-BR');
+    return String(valor || '').normalize('NFD').replace(/[\u0300-\u036f]/g,'')
+        .trim().replace(/\s+/g,' ').toLocaleUpperCase('pt-BR');
 }
 function obterCentrosCustoPorSetor() {
     try {
@@ -7014,7 +7014,7 @@ function obterLinhasCentrosCustoParaPlanilha() {
 }
 function importarCentrosCustoDaPlanilha(workbook) {
     const normalizar = valor => String(valor || '').normalize('NFD')
-        .replace(/[\\u0300-\\u036f]/g,'').trim().toLocaleUpperCase('pt-BR');
+        .replace(/[\u0300-\u036f]/g,'').trim().toLocaleUpperCase('pt-BR');
     const nomeAba = workbook.SheetNames.find(nome =>
         ['CENTRO DE CUSTO POR SETOR','CENTROS DE CUSTO'].includes(normalizar(nome))
     );
@@ -7250,7 +7250,7 @@ function editarMaquinaControlePositivo(idOuRegistro) {
         const setor=ler('editMaquinaSetor').toUpperCase();
         const centroCusto=ler('editMaquinaCentroCusto').toUpperCase();
         if(!modelo){showToast('Informe o modelo ou a marca.','warning');return;}
-        const ehPositivo=String(modelo).normalize('NFD').replace(/[\\u0300-\\u036f]/g,'').toUpperCase().includes('POSITIVO');
+        const ehPositivo=String(modelo).normalize('NFD').replace(/[\u0300-\u036f]/g,'').toUpperCase().includes('POSITIVO');
         if(ehPositivo && !serialMaquina){showToast('Informe o SN da máquina Positivo.','warning');return;}
         if(!ehPositivo && !serialMaquina && !placaVoke && !serialVoke){showToast('Informe ao menos um identificador da máquina.','warning');return;}
         maquina.modelo=modelo.toUpperCase();
