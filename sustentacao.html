@@ -143,6 +143,10 @@
             <button><span class="material-symbols-rounded icon">receipt_long</span><span>Relatórios</span></button>
             <div class="panel-preview"><div class="preview-content-wrapper"></div></div>
         </li>
+        <li class="menu-item" id="menu-devolucoes" onclick="showPanel('panel-devolucoes', this)">
+            <button><span class="material-symbols-rounded icon">inventory_2</span><span>Devolução / Estoque TI</span></button>
+            <div class="panel-preview"><div class="preview-content-wrapper"></div></div>
+        </li>
         <li class="menu-item" id="menu-configuracoes" onclick="showPanel('panel-configuracoes', this)">
             <button><span class="material-symbols-rounded icon">settings</span><span>Configurações</span></button>
             <div class="panel-preview"><div class="preview-content-wrapper"></div></div>
@@ -482,6 +486,53 @@
                     </button>
                 </div>
             </div>
+        </div>
+    </div>
+
+    <!-- PAINEL DE DEVOLUÇÕES E ESTOQUE DE MÁQUINAS POSITIVO -->
+    <div id="panel-devolucoes" class="ms-panel">
+        <div class="card" style="margin-bottom:18px;">
+            <div class="card-title"><span class="material-symbols-rounded">inventory_2</span> Ciclo de vida das máquinas Positivo</div>
+            <p style="color:var(--text-secondary);font-size:13px;margin:0;">Registre devoluções, mantenha equipamentos no Estoque TI e faça uma nova entrega sem apagar o histórico dos usuários anteriores.</p>
+            <div class="kpi-container" style="margin-top:16px;">
+                <div class="kpi-card"><span class="kpi-title">Máquinas em uso</span><div class="kpi-value" id="kpi-positivo-em-uso">0</div></div>
+                <div class="kpi-card"><span class="kpi-title">Estoque TI</span><div class="kpi-value" id="kpi-positivo-estoque">0</div></div>
+                <div class="kpi-card"><span class="kpi-title">Devoluções registradas</span><div class="kpi-value" id="kpi-positivo-devolucoes">0</div></div>
+            </div>
+        </div>
+        <div class="card" style="margin-bottom:18px;">
+            <div class="card-title"><span class="material-symbols-rounded">assignment_return</span> Registrar devolução</div>
+            <div class="grid-inputs">
+                <div class="input-group"><label for="devolucaoMaquina">Máquina em uso</label><select id="devolucaoMaquina"><option value="">Selecione a máquina...</option></select></div>
+                <div class="input-group"><label for="devolucaoMotivo">Motivo da devolução</label><select id="devolucaoMotivo"><option value="Demissão / desligamento">Demissão / desligamento</option><option value="Troca de equipamento">Troca de equipamento</option><option value="Fim de contrato">Fim de contrato</option><option value="Manutenção">Manutenção</option><option value="Outro">Outro</option></select></div>
+                <div class="input-group"><label for="devolucaoData">Data da devolução</label><input type="date" id="devolucaoData"></div>
+                <div class="input-group"><label for="devolucaoObservacao">Observação (opcional)</label><input type="text" id="devolucaoObservacao" placeholder="Ex.: equipamento recebido com carregador"></div>
+            </div>
+            <div class="action-container"><button class="ms-btn btn-success" onclick="registrarDevolucaoPositivo()"><span class="material-symbols-rounded">check_circle</span> Confirmar devolução e enviar ao Estoque TI</button></div>
+        </div>
+        <div class="card" style="margin-bottom:18px;">
+            <div class="card-title"><span class="material-symbols-rounded">person_add</span> Entregar máquina do Estoque TI</div>
+            <div class="grid-inputs">
+                <div class="input-group"><label for="estoqueMaquina">Máquina disponível</label><select id="estoqueMaquina"><option value="">Selecione uma máquina do estoque...</option></select></div>
+                <div class="input-group"><label for="estoqueNovoUsuario">Novo colaborador</label><input type="text" id="estoqueNovoUsuario" placeholder="Nome completo do colaborador" autocomplete="off"></div>
+                <div class="input-group"><label for="estoqueNovoSetor">Setor / Departamento</label><input type="text" id="estoqueNovoSetor" placeholder="Setor do colaborador"></div>
+                <div class="input-group"><label for="estoqueDataEntrega">Data da entrega</label><input type="date" id="estoqueDataEntrega"></div>
+            </div>
+            <div class="action-container"><button class="ms-btn btn-success" onclick="entregarMaquinaEstoquePositivo()"><span class="material-symbols-rounded">send</span> Registrar entrega e colocar em uso</button></div>
+        </div>
+        <div class="card">
+            <div class="card-title"><span class="material-symbols-rounded">devices</span> Máquinas em uso e Estoque TI</div>
+            <div class="report-tabs" style="margin-bottom:14px;">
+                <button id="tab-positivo-uso" class="report-tab-btn active" onclick="alternarListaMaquinasPositivo('uso')">Máquinas em uso</button>
+                <button id="tab-positivo-estoque" class="report-tab-btn" onclick="alternarListaMaquinasPositivo('estoque')">Estoque TI</button>
+                <button id="tab-positivo-historico" class="report-tab-btn" onclick="alternarListaMaquinasPositivo('historico')">Histórico de movimentações</button>
+            </div>
+            <div class="table-container" style="overflow-x:auto;">
+                <table id="tabelaControlePositivo" style="width:100%;">
+                    <thead id="theadControlePositivo"></thead><tbody id="tbodyControlePositivo"></tbody>
+                </table>
+            </div>
+            <div id="emptyControlePositivo" class="empty-state-box" style="display:none;padding:30px;"><p>Nenhum registro encontrado nesta visualização.</p></div>
         </div>
     </div>
 
@@ -2450,6 +2501,8 @@
         } else if (panelId === 'panel-relatorio') {
             atualizarVisualizacaoRelatorio();
             updateDashboardSettingsUI(); // Garante que os botões de configuração do dashboard estejam corretos
+        } else if (panelId === 'panel-devolucoes') {
+            atualizarControleMaquinasPositivo();
         } else if (panelId === 'panel-configuracoes') {
             // Sempre reseta para a view principal (menu de botões) ao entrar nas configurações
             showSettingsMainMenu();
@@ -6817,6 +6870,134 @@ function baixarModeloImportacaoInventario() {
     XLSX.utils.book_append_sheet(wb, ws, 'Inventario');
     XLSX.writeFile(wb, 'modelo-importacao-inventario.xlsx');
 }
+</script>
+
+
+<script>
+/* Controle local do ciclo de vida das máquinas Positivo: em uso -> devolvida -> estoque -> nova entrega. */
+const POSITIVO_LIFECYCLE_KEY = 'susteinControleMaquinasPositivo_v1';
+let controleMaquinasPositivo = [];
+let abaControlePositivoAtual = 'uso';
+
+function normalizarChaveMaquinaPositivo(valor) {
+    return String(valor || '').normalize('NFD').replace(/[\\u0300-\\u036f]/g,'').trim().replace(/\\s+/g,'').toUpperCase();
+}
+function escaparControlePositivo(valor) {
+    return String(valor ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+}
+function salvarControleMaquinasPositivo() {
+    try { localStorage.setItem(POSITIVO_LIFECYCLE_KEY, JSON.stringify(controleMaquinasPositivo)); }
+    catch(e) { console.error('Falha ao salvar controle de máquinas Positivo:',e); showToast('Não foi possível salvar o controle de máquinas neste navegador.','error'); }
+}
+function inicializarControleMaquinasPositivo() {
+    try {
+        const salvo = JSON.parse(localStorage.getItem(POSITIVO_LIFECYCLE_KEY) || 'null');
+        if (Array.isArray(salvo)) controleMaquinasPositivo = salvo;
+    } catch(e) { console.warn('Controle de máquinas salvo inválido; será reconstruído.',e); }
+    if (!controleMaquinasPositivo.length && Array.isArray(trocasRealizadas)) {
+        const vistos = new Set();
+        trocasRealizadas.forEach(t => {
+            const nome = String(t.maquinaPositivo || '').trim();
+            const chave = normalizarChaveMaquinaPositivo(nome);
+            if (!chave || chave === 'S/N' || vistos.has(chave)) return;
+            vistos.add(chave);
+            controleMaquinasPositivo.push({
+                id: 'POS-' + chave,
+                maquinaPositivo: nome,
+                usuarioAtual: String(t.usuario || ''),
+                setor: String(t.setor || ''),
+                placaVoke: String(t.placaVoke || ''),
+                serialVoke: String(t.serialVoke || ''),
+                status: 'EM_USO',
+                historico: [{tipo:'ENTREGA_INICIAL', usuario:String(t.usuario || ''), setor:String(t.setor || ''), dataHora:String(t.dataHora || ''), observacao:'Registro inicial importado do histórico de trocas.'}]
+            });
+        });
+        salvarControleMaquinasPositivo();
+    }
+    const hoje = new Date().toISOString().slice(0,10);
+    ['devolucaoData','estoqueDataEntrega'].forEach(id => { const el=document.getElementById(id); if(el && !el.value) el.value=hoje; });
+}
+function atualizarControleMaquinasPositivo() {
+    const emUso = controleMaquinasPositivo.filter(m => m.status === 'EM_USO');
+    const estoque = controleMaquinasPositivo.filter(m => m.status === 'ESTOQUE_TI');
+    const devolucoes = controleMaquinasPositivo.reduce((n,m) => n + (m.historico || []).filter(h => h.tipo === 'DEVOLUCAO').length,0);
+    document.getElementById('kpi-positivo-em-uso').textContent = emUso.length;
+    document.getElementById('kpi-positivo-estoque').textContent = estoque.length;
+    document.getElementById('kpi-positivo-devolucoes').textContent = devolucoes;
+    const selectDevolucao = document.getElementById('devolucaoMaquina');
+    const selectEstoque = document.getElementById('estoqueMaquina');
+    const opt = (lista, label) => '<option value="">'+label+'</option>'+lista.map(m => '<option value="'+escaparControlePositivo(m.id)+'">'+escaparControlePositivo(m.maquinaPositivo)+' — '+escaparControlePositivo(m.usuarioAtual || 'Sem usuário')+'</option>').join('');
+    selectDevolucao.innerHTML = opt(emUso,'Selecione a máquina em uso...');
+    selectEstoque.innerHTML = opt(estoque,'Selecione uma máquina do estoque...');
+    renderizarListaControlePositivo();
+}
+function alternarListaMaquinasPositivo(aba) {
+    abaControlePositivoAtual = aba;
+    ['uso','estoque','historico'].forEach(k => document.getElementById('tab-positivo-'+k).classList.toggle('active',k===aba));
+    renderizarListaControlePositivo();
+}
+function renderizarListaControlePositivo() {
+    const head=document.getElementById('theadControlePositivo'), body=document.getElementById('tbodyControlePositivo'), empty=document.getElementById('emptyControlePositivo');
+    let linhas=[];
+    if (abaControlePositivoAtual === 'historico') {
+        head.innerHTML='<tr><th>Máquina Positivo</th><th>Movimentação</th><th>Colaborador</th><th>Setor</th><th>Data</th><th>Detalhes</th></tr>';
+        controleMaquinasPositivo.forEach(m => (m.historico || []).forEach(h => linhas.push({maquina:m.maquinaPositivo,...h})));
+        linhas.sort((a,b) => String(b.dataHora||'').localeCompare(String(a.dataHora||'')));
+        body.innerHTML=linhas.map(h=>'<tr><td>'+escaparControlePositivo(h.maquina)+'</td><td>'+escaparControlePositivo(h.tipo)+'</td><td>'+escaparControlePositivo(h.usuario||'-')+'</td><td>'+escaparControlePositivo(h.setor||'-')+'</td><td>'+escaparControlePositivo(h.dataHora||'-')+'</td><td>'+escaparControlePositivo(h.observacao||h.motivo||'-')+'</td></tr>').join('');
+    } else {
+        const status=abaControlePositivoAtual==='uso'?'EM_USO':'ESTOQUE_TI';
+        const lista=controleMaquinasPositivo.filter(m=>m.status===status);
+        head.innerHTML='<tr><th>Máquina Positivo</th><th>Colaborador</th><th>Setor</th><th>Placa Voke</th><th>Serial Voke</th><th>Status</th></tr>';
+        body.innerHTML=lista.map(m=>'<tr><td><b>'+escaparControlePositivo(m.maquinaPositivo)+'</b></td><td>'+escaparControlePositivo(m.usuarioAtual||'-')+'</td><td>'+escaparControlePositivo(m.setor||'-')+'</td><td>'+escaparControlePositivo(m.placaVoke||'-')+'</td><td>'+escaparControlePositivo(m.serialVoke||'-')+'</td><td><span class="badge '+(status==='EM_USO'?'badge-success':'badge-info')+'">'+(status==='EM_USO'?'Em uso':'Estoque TI')+'</span></td></tr>').join('');
+        linhas=lista;
+    }
+    empty.style.display=linhas.length?'none':'flex';
+}
+async function registrarDevolucaoPositivo() {
+    const id=document.getElementById('devolucaoMaquina').value;
+    const maquina=controleMaquinasPositivo.find(m=>m.id===id && m.status==='EM_USO');
+    if(!maquina) return showToast('Selecione uma máquina que esteja em uso.','warning');
+    const motivo=document.getElementById('devolucaoMotivo').value;
+    const data=document.getElementById('devolucaoData').value;
+    const observacao=document.getElementById('devolucaoObservacao').value.trim();
+    if(!data) return showToast('Informe a data da devolução.','warning');
+    maquina.historico=maquina.historico||[];
+    maquina.historico.push({tipo:'DEVOLUCAO',usuario:maquina.usuarioAtual,setor:maquina.setor,dataHora:data,motivo,observacao});
+    maquina.status='ESTOQUE_TI';
+    maquina.usuarioAnterior=maquina.usuarioAtual;
+    maquina.usuarioAtual='';
+    maquina.setor='';
+    salvarControleMaquinasPositivo();
+    atualizarControleMaquinasPositivo();
+    alternarListaMaquinasPositivo('estoque');
+    document.getElementById('devolucaoObservacao').value='';
+    showToast('Devolução registrada. Máquina disponível no Estoque TI.','success');
+}
+async function entregarMaquinaEstoquePositivo() {
+    const id=document.getElementById('estoqueMaquina').value;
+    const maquina=controleMaquinasPositivo.find(m=>m.id===id && m.status==='ESTOQUE_TI');
+    const usuario=document.getElementById('estoqueNovoUsuario').value.trim();
+    const setor=document.getElementById('estoqueNovoSetor').value.trim();
+    const data=document.getElementById('estoqueDataEntrega').value;
+    if(!maquina) return showToast('Selecione uma máquina disponível no Estoque TI.','warning');
+    if(!usuario) return showToast('Informe o nome do novo colaborador.','warning');
+    if(!data) return showToast('Informe a data da entrega.','warning');
+    maquina.historico=maquina.historico||[];
+    maquina.historico.push({tipo:'NOVA_ENTREGA',usuario,setor,dataHora:data,observacao:'Equipamento retirado do Estoque TI e entregue ao novo colaborador.'});
+    maquina.usuarioAtual=usuario.toUpperCase();
+    maquina.setor=setor.toUpperCase();
+    maquina.status='EM_USO';
+    salvarControleMaquinasPositivo();
+    atualizarControleMaquinasPositivo();
+    alternarListaMaquinasPositivo('uso');
+    document.getElementById('estoqueNovoUsuario').value='';
+    document.getElementById('estoqueNovoSetor').value='';
+    showToast('Máquina entregue e vinculada ao novo colaborador. Histórico preservado.','success');
+}
+document.addEventListener('DOMContentLoaded', () => {
+    inicializarControleMaquinasPositivo();
+    atualizarControleMaquinasPositivo();
+});
 </script>
 
 </body>
