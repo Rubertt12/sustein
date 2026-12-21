@@ -7680,6 +7680,9 @@ document.addEventListener('DOMContentLoaded', () => {
 .lifecycle-cards-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 18px;align-items:start}
 .lifecycle-cards-grid .lifecycle-card{grid-column:1/-1;min-width:0}
 .lifecycle-cards-grid .lifecycle-card.is-card-collapsed{grid-column:span 1}
+.lifecycle-cards-grid .lifecycle-card.is-card-collapsed .lifecycle-card-heading{align-items:flex-start;flex-wrap:wrap}
+.lifecycle-cards-grid .lifecycle-card.is-card-collapsed .card-title{font-size:13px;line-height:1.3}
+.lifecycle-cards-grid .lifecycle-card.is-card-collapsed .lifecycle-card-toggle{padding:5px 8px!important;font-size:11px}
 .lifecycle-card-heading{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:12px}
 .lifecycle-card-heading .card-title{margin:0;min-width:0}
 .lifecycle-card-toggle{display:inline-flex;align-items:center;justify-content:center;gap:5px;flex:0 0 auto;white-space:nowrap;padding:7px 11px!important;font-size:12px}
@@ -7687,7 +7690,6 @@ document.addEventListener('DOMContentLoaded', () => {
 .lifecycle-card-content{max-height:900px;opacity:1;overflow:hidden;transition:max-height .26s ease,opacity .2s ease}
 .lifecycle-card-content.is-collapsed{max-height:0;opacity:0;pointer-events:none}
 .lifecycle-card{overflow:hidden}
-@media(max-width:680px){.lifecycle-cards-grid{grid-template-columns:1fr}.lifecycle-cards-grid .lifecycle-card.is-card-collapsed{grid-column:1/-1}}
 @media(max-width:560px){.lifecycle-card-heading{align-items:flex-start}.lifecycle-card-toggle{padding:6px 9px!important}}
 @media(prefers-reduced-motion:reduce){.lifecycle-card-content{transition:none}}
 </style>
