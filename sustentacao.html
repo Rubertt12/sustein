@@ -543,6 +543,14 @@
                     <thead id="theadControlePositivo"></thead><tbody id="tbodyControlePositivo"></tbody>
                 </table>
             </div>
+            <div id="paginacaoControlePositivo" style="display:none;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;padding:12px 4px;margin-top:8px;">
+                <span id="infoPaginacaoControlePositivo" style="font-size:13px;color:var(--text-secondary,#64748b);"></span>
+                <div style="display:flex;align-items:center;gap:8px;">
+                    <button type="button" id="btnAnteriorControlePositivo" class="ms-btn btn-secondary" style="padding:8px 12px;">Anterior</button>
+                    <span id="paginaAtualControlePositivo" style="font-size:13px;font-weight:600;min-width:70px;text-align:center;"></span>
+                    <button type="button" id="btnProximaControlePositivo" class="ms-btn btn-secondary" style="padding:8px 12px;">Próxima</button>
+                </div>
+            </div>
             <div id="emptyControlePositivo" class="empty-state-box" style="display:none;padding:30px;"><p>Nenhum registro encontrado nesta visualização.</p></div>
         </div>
     </div>
@@ -7051,6 +7059,13 @@ function alternarListaMaquinasPositivo(aba) {
     ['uso','estoque','historico'].forEach(k => document.getElementById('tab-positivo-'+k).classList.toggle('active',k===aba));
     renderizarListaControlePositivo();
 }
+const PAGINACAO_MAQUINAS_POR_PAGINA = 10;
+let paginasControlePositivo = { uso: 1, estoque: 1 };
+function mudarPaginaControlePositivo(delta) {
+    const chave = abaControlePositivoAtual === 'estoque' ? 'estoque' : 'uso';
+    paginasControlePositivo[chave] = Math.max(1, (paginasControlePositivo[chave] || 1) + delta);
+    renderizarListaControlePositivo();
+}
 function renderizarListaControlePositivo() {
     const head=document.getElementById('theadControlePositivo'), body=document.getElementById('tbodyControlePositivo'), empty=document.getElementById('emptyControlePositivo');
     let linhas=[];
@@ -7062,14 +7077,33 @@ function renderizarListaControlePositivo() {
     } else {
         const status=abaControlePositivoAtual==='uso'?'EM_USO':'ESTOQUE_TI';
         const lista=controleMaquinasPositivo.filter(m=>m.status===status && !maquinaEstaExcluidaRelatorio(m));
+        const chavePagina = abaControlePositivoAtual === 'estoque' ? 'estoque' : 'uso';
+        const totalPaginas = Math.max(1, Math.ceil(lista.length / PAGINACAO_MAQUINAS_POR_PAGINA));
+        paginasControlePositivo[chavePagina] = Math.min(Math.max(1, paginasControlePositivo[chavePagina] || 1), totalPaginas);
+        const paginaAtual = paginasControlePositivo[chavePagina];
+        const inicio = (paginaAtual - 1) * PAGINACAO_MAQUINAS_POR_PAGINA;
+        const listaPagina = lista.slice(inicio, inicio + PAGINACAO_MAQUINAS_POR_PAGINA);
         head.innerHTML='<tr><th>Modelo</th><th>SN da máquina</th><th>Placa Voke</th><th>SN Voke</th><th>Colaborador</th><th>Setor</th><th>Ações</th></tr>';
-        body.innerHTML=lista.map(m=>{
+        body.innerHTML=listaPagina.map(m=>{
             return '<tr><td><b>'+escaparControlePositivo(m.modelo || m.maquinaPositivo || '-')+'</b></td><td>'+escaparControlePositivo(m.serialMaquina||'-')+'</td><td>'+escaparControlePositivo(m.placaVoke||'-')+'</td><td>'+escaparControlePositivo(m.serialVoke||'-')+'</td><td>'+escaparControlePositivo(m.usuarioAtual||'-')+'</td><td>'+escaparControlePositivo(m.setor||'-')+'</td><td><button type="button" class="ms-btn btn-secondary" style="padding:6px 10px;font-size:12px;" data-editar-maquina="'+escaparControlePositivo(m.id)+'"><span class="material-symbols-rounded">edit</span> Editar</button> <button type="button" class="ms-btn btn-danger" style="padding:6px 10px;font-size:12px;margin-left:4px;" data-excluir-maquina="'+escaparControlePositivo(m.id)+'">Excluir</button></td></tr>';
         }).join('');
         linhas=lista;
         body.querySelectorAll('[data-editar-maquina]').forEach(btn=>btn.addEventListener('click',()=>editarMaquinaControlePositivo(btn.getAttribute('data-editar-maquina'))));
         body.querySelectorAll('[data-excluir-maquina]').forEach(btn=>btn.addEventListener('click',()=>excluirMaquinaDaListaControle(btn.getAttribute('data-excluir-maquina'))));
+        const paginacao=document.getElementById('paginacaoControlePositivo');
+        const info=document.getElementById('infoPaginacaoControlePositivo');
+        const paginaLabel=document.getElementById('paginaAtualControlePositivo');
+        const anterior=document.getElementById('btnAnteriorControlePositivo');
+        const proxima=document.getElementById('btnProximaControlePositivo');
+        paginacao.style.display=lista.length?'flex':'none';
+        info.textContent=lista.length ? 'Mostrando '+(inicio+1)+'–'+Math.min(inicio+PAGINACAO_MAQUINAS_POR_PAGINA,lista.length)+' de '+lista.length+' máquinas' : 'Nenhuma máquina';
+        paginaLabel.textContent='Página '+paginaAtual+' de '+totalPaginas;
+        anterior.disabled=paginaAtual<=1;
+        proxima.disabled=paginaAtual>=totalPaginas;
+        anterior.onclick=()=>mudarPaginaControlePositivo(-1);
+        proxima.onclick=()=>mudarPaginaControlePositivo(1);
     }
+    if(abaControlePositivoAtual==='historico') document.getElementById('paginacaoControlePositivo').style.display='none';
     empty.style.display=linhas.length?'none':'flex';
 }
 function editarMaquinaControlePositivo(id) {
