@@ -1977,7 +1977,12 @@
     function setKpiCardVisibility(valueElementId, visible) {
         const valueElement = document.getElementById(valueElementId);
         const card = valueElement ? valueElement.closest('.kpi-card') : null;
-        if (card) card.style.display = visible ? '' : 'none';
+        if (card) {
+            // O atributo hidden é aplicado junto com o estado visual para não
+            // depender de regras antigas de display:flex !important.
+            card.hidden = !visible;
+            card.setAttribute('aria-hidden', String(!visible));
+        }
     }
 
     function applyDashboardKpiVisibility() {
@@ -1991,7 +1996,9 @@
 
         const monitorProgressCard = document.getElementById('card-monitor-project-progress');
         if (monitorProgressCard) {
-            monitorProgressCard.style.display = dashboardSettings.showKpiMonitorProjectProgress !== false ? '' : 'none';
+            const visible = dashboardSettings.showKpiMonitorProjectProgress !== false;
+            monitorProgressCard.hidden = !visible;
+            monitorProgressCard.setAttribute('aria-hidden', String(!visible));
         }
     }
 
