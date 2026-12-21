@@ -520,6 +520,17 @@
             </div>
             <div class="action-container"><button class="ms-btn btn-success" onclick="entregarMaquinaEstoquePositivo()"><span class="material-symbols-rounded">send</span> Registrar entrega e colocar em uso</button></div>
         </div>
+        <div class="card" style="margin-bottom:18px;">
+            <div class="card-title"><span class="material-symbols-rounded">add_box</span> Cadastrar máquina manualmente no Estoque TI</div>
+            <p style="color:var(--text-secondary);font-size:13px;margin:0 0 12px;">Use este cadastro para equipamentos que já estão guardados e ainda não aparecem no relatório de trocas.</p>
+            <div class="grid-inputs">
+                <div class="input-group"><label for="estoqueManualModelo">Modelo / Marca</label><input id="estoqueManualModelo" type="text" placeholder="Ex.: Positivo, Dell, Lenovo"></div>
+                <div class="input-group"><label for="estoqueManualSN">SN da máquina</label><input id="estoqueManualSN" type="text" placeholder="Número de série do computador"></div>
+                <div class="input-group"><label for="estoqueManualPlaca">Placa Voke</label><input id="estoqueManualPlaca" type="text" placeholder="Placa Voke (se houver)"></div>
+                <div class="input-group"><label for="estoqueManualSerialVoke">SN Voke</label><input id="estoqueManualSerialVoke" type="text" placeholder="Serial Voke (se houver)"></div>
+            </div>
+            <div class="action-container"><button class="ms-btn btn-success" onclick="adicionarMaquinaManualEstoque()"><span class="material-symbols-rounded">add</span> Cadastrar no Estoque TI</button></div>
+        </div>
         <div class="card">
             <div class="card-title"><span class="material-symbols-rounded">devices</span> Máquinas em uso e Estoque TI</div>
             <div class="report-tabs" style="margin-bottom:14px;">
@@ -5253,22 +5264,26 @@
                 const cUsuario = acharColuna(headers, ['Usuário', 'Usuario', 'Nome']);
                 const cPlaca = acharColuna(headers, ['Placa Voke', 'PLACA VOKE', 'Placa']);
                 const cSerial = acharColuna(headers, ['Serial Voke', 'SERIAL VOKE', 'Serial']);
-                const cPositivo = acharColuna(headers, ['Nova Máquina', 'Maquina Positivo', 'Positivo', 'Nome da Máquina', 'Modelo / Máquina', 'Modelo Máquina', 'Equipamento']);
-                const cModelo = acharColuna(headers, ['Modelo', 'Modelo da Máquina', 'Modelo Equipamento', 'Descrição Modelo', 'Modelo / Máquina', 'Modelo Máquina']);
-                const cSerialMaquina = acharColuna(headers, ['SN da máquina', 'SN Máquina', 'Serial Positivo', 'SN Positivo', 'Serial da Máquina', 'Número de Série Positivo', 'Número de Série', 'Serial Máquina']);
+                const cPositivo = acharColuna(headers, ['Nova Máquina', 'Maquina Positivo', 'Positivo', 'Nome da Máquina', 'Modelo / Máquina', 'Modelo Máquina', 'Equipamento', 'SN Positivo']);
+                const cModelo = acharColuna(headers, ['Modelo', 'Modelo da Máquina', 'Modelo Equipamento', 'Descrição Modelo', 'Modelo / Máquina', 'Modelo Máquina', 'Marca']);
+                const cSerialMaquina = acharColuna(headers, ['SN da máquina', 'SN Máquina', 'Serial Positivo', 'SN Positivo', 'Serial da Máquina', 'Número de Série Positivo', 'Número de Série', 'Serial Máquina', 'Serial do equipamento']);
                 const cSetor = acharColuna(headers, ['Setor', 'Departamento']);
                 const cStatus = acharColuna(headers, ['Status da Troca', 'Situação da Troca', 'Resultado', 'Status', 'Situação']);
                 const cDataHora = acharColuna(headers, ['Data/Hora', 'Data Hora', 'Data']);
 
                 tempTrocasRealizadas = rows.map(row => {
                     const o = linhaParaObjeto(headers, row);
+                    const valorMaquina = String(o[cPositivo] || '').trim();
+                    const valorSerial = String(o[cSerialMaquina] || '').trim();
+                    const serialAlfanumerico = /^[A-Z0-9]{7,}$/i.test(valorSerial || valorMaquina) && /[A-Z]/i.test(valorSerial || valorMaquina) && /\\d/.test(valorSerial || valorMaquina);
+                    const serialPositivoDetectado = serialAlfanumerico ? (valorSerial || valorMaquina) : '';
                     return {
                         usuario: String(o[cUsuario] || 'DESCONHECIDO'),
                         placaVoke: String(o[cPlaca] || '-'),
                         serialVoke: String(o[cSerial] || '-'),
-                        maquinaPositivo: String(o[cPositivo] || '-'),
-                        modelo: cModelo ? String(o[cModelo] || '') : '',
-                        serialMaquina: cSerialMaquina ? String(o[cSerialMaquina] || '') : '',
+                        maquinaPositivo: serialPositivoDetectado ? 'Positivo' : (valorMaquina || '-'),
+                        modelo: serialPositivoDetectado ? 'Positivo' : (cModelo ? String(o[cModelo] || '') : ''),
+                        serialMaquina: serialPositivoDetectado || valorSerial,
                         setor: String(o[cSetor] || '-').toUpperCase(),
                         status: String(o[cStatus] || 'TROCA EFETUADA'),
                         dataHora: o[cDataHora] || ''
@@ -6922,7 +6937,9 @@ function sincronizarMaquinasPositivoDoHistorico() {
         return '';
     };
     const chaveEquipamento = (registro, indice) => {
-        const positivoSN = obter(registro, ['serialMaquina','serialPositivo','snPositivo','serialMaquinaPositivo','snMaquina','numeroSeriePositivo','SN da máquina','SN Máquina']);
+        let positivoSN = obter(registro, ['serialMaquina','serialPositivo','snPositivo','serialMaquinaPositivo','snMaquina','numeroSeriePositivo','SN da máquina','SN Máquina']);
+        const valorModelo = obter(registro, ['maquinaPositivo','Positivo','nomePositivo']);
+        if (!positivoSN && /^[A-Z0-9]{7,}$/i.test(valorModelo) && /[A-Z]/i.test(valorModelo) && /\\d/.test(valorModelo)) positivoSN = valorModelo;
         const placa = obter(registro, ['placaVoke','PLACA VOKE','Placa Voke','placa']);
         const serialVoke = obter(registro, ['serialVoke','SERIAL VOKE','Serial Voke','serial']);
         // Modelo/marca nunca é identificador único: vários computadores podem ser iguais.
@@ -6944,11 +6961,14 @@ function sincronizarMaquinasPositivoDoHistorico() {
         const status = statusNormalizado(t);
         return status.includes('TROCA EFETUADA') || status.includes('TROCA REALIZADA') || status === 'EFETUADA';
     }).forEach((t, indiceOrigem) => {
-        const nomePositivo = obter(t, ['maquinaPositivo','Positivo','nomePositivo']);
-        const serialMaquina = obter(t, ['serialMaquina','serialPositivo','snPositivo','serialMaquinaPositivo','snMaquina','numeroSeriePositivo','SN da máquina','SN Máquina']);
+        let nomePositivo = obter(t, ['maquinaPositivo','Positivo','nomePositivo']);
+        let serialMaquina = obter(t, ['serialMaquina','serialPositivo','snPositivo','serialMaquinaPositivo','snMaquina','numeroSeriePositivo','SN da máquina','SN Máquina']);
         const placaVoke = obter(t, ['placaVoke','PLACA VOKE','Placa Voke','placa']);
         const serialVoke = obter(t, ['serialVoke','SERIAL VOKE','Serial Voke','serial']);
-        const modelo = obter(t, ['modelo','modeloMaquina','modeloEquipamento','descricaoModelo','model','Modelo']) || nomePositivo;
+        const valorIdentificadorPositivo = serialMaquina || nomePositivo;
+        const positivoAlfanumerico = /^[A-Z0-9]{7,}$/i.test(valorIdentificadorPositivo) && /[A-Z]/i.test(valorIdentificadorPositivo) && /\\d/.test(valorIdentificadorPositivo);
+        if (positivoAlfanumerico) { serialMaquina = valorIdentificadorPositivo; nomePositivo = 'Positivo'; }
+        const modelo = positivoAlfanumerico ? 'Positivo' : (obter(t, ['modelo','modeloMaquina','modeloEquipamento','descricaoModelo','model','Modelo']) || nomePositivo);
         const chave = chaveEquipamento(t, indiceOrigem);
         if (!chave) return;
         let maquina = controleMaquinasPositivo.find(m =>
@@ -7031,6 +7051,29 @@ function renderizarListaControlePositivo() {
         linhas=lista;
     }
     empty.style.display=linhas.length?'none':'flex';
+}
+function adicionarMaquinaManualEstoque() {
+    const modelo = document.getElementById('estoqueManualModelo').value.trim();
+    const serialMaquina = document.getElementById('estoqueManualSN').value.trim().toUpperCase();
+    const placaVoke = document.getElementById('estoqueManualPlaca').value.trim().toUpperCase();
+    const serialVoke = document.getElementById('estoqueManualSerialVoke').value.trim().toUpperCase();
+    if (!modelo) return showToast('Informe o modelo ou a marca da máquina.','warning');
+    if (!serialMaquina && !placaVoke && !serialVoke) return showToast('Informe ao menos um identificador: SN da máquina, Placa Voke ou SN Voke.','warning');
+    const normalizados = [serialMaquina,placaVoke,serialVoke].filter(Boolean).map(normalizarChaveMaquinaPositivo);
+    const duplicada = controleMaquinasPositivo.find(m => [m.serialMaquina,m.placaVoke,m.serialVoke].filter(Boolean).some(v => normalizados.includes(normalizarChaveMaquinaPositivo(v))));
+    if (duplicada) return showToast('Já existe uma máquina cadastrada com um desses identificadores.','warning');
+    const id = 'MANUAL-ESTOQUE-' + normalizarChaveMaquinaPositivo(serialMaquina || serialVoke || placaVoke);
+    controleMaquinasPositivo.push({
+        id, modelo: modelo.toUpperCase(), maquinaPositivo: modelo.toUpperCase(),
+        serialMaquina, placaVoke, serialVoke, usuarioAtual:'', setor:'',
+        status:'ESTOQUE_TI',
+        historico:[{tipo:'CADASTRO_MANUAL_ESTOQUE',usuario:'',setor:'',dataHora:new Date().toISOString().slice(0,10),observacao:'Equipamento cadastrado manualmente diretamente no Estoque TI.'}]
+    });
+    salvarControleMaquinasPositivo();
+    atualizarControleMaquinasPositivo();
+    alternarListaMaquinasPositivo('estoque');
+    ['estoqueManualModelo','estoqueManualSN','estoqueManualPlaca','estoqueManualSerialVoke'].forEach(id => document.getElementById(id).value='');
+    showToast('Máquina cadastrada no Estoque TI.','success');
 }
 async function registrarDevolucaoPositivo() {
     const id=document.getElementById('devolucaoMaquina').value;
