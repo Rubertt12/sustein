@@ -492,7 +492,7 @@
     <!-- PAINEL DE DEVOLUÇÕES E ESTOQUE DE MÁQUINAS POSITIVO -->
     <div id="panel-devolucoes" class="ms-panel">
         <div class="card" style="margin-bottom:18px;">
-            <div class="card-title"><span class="material-symbols-rounded">inventory_2</span> Ciclo de vida das máquinas Positivo</div>
+            <div class="card-title"><span class="material-symbols-rounded">inventory_2</span> Ciclo de vida dos equipamentos</div>
             <p style="color:var(--text-secondary);font-size:13px;margin:0;">Registre devoluções, mantenha equipamentos no Estoque TI e faça uma nova entrega sem apagar o histórico dos usuários anteriores.</p>
             <div class="kpi-container" style="margin-top:16px;">
                 <div class="kpi-card"><span class="kpi-title">Máquinas em uso</span><div class="kpi-value" id="kpi-positivo-em-uso">0</div></div>
@@ -6918,38 +6918,77 @@ function inicializarControleMaquinasPositivo() {
     ['devolucaoData','estoqueDataEntrega'].forEach(id => { const el=document.getElementById(id); if(el && !el.value) el.value=hoje; });
 }
 function sincronizarMaquinasPositivoDoHistorico() {
-    if (!Array.isArray(trocasRealizadas)) return;
-    const existentes = new Set(controleMaquinasPositivo.map(m => normalizarChaveMaquinaPositivo(m.maquinaPositivo)).filter(Boolean));
+    if (!Array.isArray(trocasRealizadas)) return 0;
+    const normalizarValor = valor => String(valor ?? '').trim();
+    const obter = (registro, chaves) => {
+        for (const chave of chaves) {
+            const valor = normalizarValor(registro?.[chave]);
+            if (valor && !['S/N','SN','N/A','-'].includes(valor.toUpperCase())) return valor;
+        }
+        return '';
+    };
+    const chaveRegistro = registro => {
+        const positivo = obter(registro, ['serialPositivo','snPositivo','serialMaquinaPositivo','serialMaquina','snMaquina','numeroSeriePositivo','maquinaPositivo','Positivo']);
+        const placa = obter(registro, ['placaVoke','PLACA VOKE','placa']);
+        const serialVoke = obter(registro, ['serialVoke','SERIAL VOKE','serial']);
+        if (positivo) return 'POS-' + normalizarChaveMaquinaPositivo(positivo);
+        if (serialVoke) return 'VOKE-SN-' + normalizarChaveMaquinaPositivo(serialVoke);
+        if (placa) return 'VOKE-PL-' + normalizarChaveMaquinaPositivo(placa);
+        return '';
+    };
+    const statusTroca = registro => normalizarValor(registro?.status).normalize('NFD').replace(/[\\u0300-\\u036f]/g,'').toUpperCase() === 'TROCA EFETUADA';
     let adicionadas = 0;
-    // O histórico é carregado/atualizado pelo Sustain; cada equipamento Positivo entra uma única vez.
-    // Não altera o status nem o usuário de máquinas que já passaram por devolução/estoque/nova entrega.
-    trocasRealizadas.forEach(t => {
-        const nome = String(t.maquinaPositivo || '').trim();
-        const chave = normalizarChaveMaquinaPositivo(nome);
-        if (!chave || chave === 'S/N' || chave === 'SN' || existentes.has(chave)) return;
-        existentes.add(chave);
-        controleMaquinasPositivo.push({
-            id: 'POS-' + chave,
-            maquinaPositivo: nome,
-            usuarioAtual: String(t.usuario || ''),
-            setor: String(t.setor || ''),
-            placaVoke: String(t.placaVoke || ''),
-            serialVoke: String(t.serialVoke || ''),
+    trocasRealizadas.filter(statusTroca).forEach(t => {
+        const nomePositivo = obter(t, ['maquinaPositivo','Positivo','nomePositivo']);
+        const placaVoke = obter(t, ['placaVoke','PLACA VOKE','placa']);
+        const serialVoke = obter(t, ['serialVoke','SERIAL VOKE','serial']);
+        const serialMaquina = obter(t, ['serialPositivo','snPositivo','serialMaquinaPositivo','serialMaquina','snMaquina','numeroSeriePositivo']);
+        const modelo = obter(t, ['modelo','modeloMaquina','modeloEquipamento','descricaoModelo','model']);
+        const chave = chaveRegistro(t);
+        if (!chave) return;
+        let maquina = controleMaquinasPositivo.find(m =>
+            m.id === chave ||
+            (nomePositivo && normalizarChaveMaquinaPositivo(m.maquinaPositivo) === normalizarChaveMaquinaPositivo(nomePositivo)) ||
+            (serialVoke && normalizarChaveMaquinaPositivo(m.serialVoke) === normalizarChaveMaquinaPositivo(serialVoke)) ||
+            (placaVoke && normalizarChaveMaquinaPositivo(m.placaVoke) === normalizarChaveMaquinaPositivo(placaVoke))
+        );
+        if (maquina) {
+            // Atualiza apenas os dados de identificação; status e colaborador são preservados
+            // para não desfazer devoluções ou entregas já registradas no módulo.
+            maquina.modelo = maquina.modelo || modelo || nomePositivo;
+            maquina.serialMaquina = maquina.serialMaquina || serialMaquina;
+            maquina.placaVoke = maquina.placaVoke || placaVoke;
+            maquina.serialVoke = maquina.serialVoke || serialVoke;
+            maquina.tipoEquipamento = maquina.tipoEquipamento || (nomePositivo ? 'POSITIVO' : 'VOKE');
+            return;
+        }
+        const usuario = obter(t, ['usuario','Usuario','colaborador','nomeUsuario']);
+        const setor = obter(t, ['setor','Setor','departamento']);
+        maquina = {
+            id: chave,
+            tipoEquipamento: nomePositivo ? 'POSITIVO' : 'VOKE',
+            maquinaPositivo: nomePositivo,
+            modelo: modelo || nomePositivo,
+            serialMaquina,
+            usuarioAtual: usuario,
+            setor,
+            placaVoke,
+            serialVoke,
             status: 'EM_USO',
             historico: [{
                 tipo: 'ENTREGA_INICIAL',
-                usuario: String(t.usuario || ''),
-                setor: String(t.setor || ''),
-                dataHora: String(t.dataHora || ''),
-                observacao: 'Sincronizado automaticamente do histórico de trocas do Sustain.'
+                usuario,
+                setor,
+                dataHora: normalizarValor(t.dataHora || t.data),
+                observacao: 'Sincronizado automaticamente de uma troca efetuada no histórico do Sustain.'
             }]
-        });
+        };
+        controleMaquinasPositivo.push(maquina);
         adicionadas++;
     });
-    if (adicionadas) salvarControleMaquinasPositivo();
+    if (adicionadas || trocasRealizadas.length) salvarControleMaquinasPositivo();
     return adicionadas;
 }
-
 function atualizarControleMaquinasPositivo() {
     sincronizarMaquinasPositivoDoHistorico();
     const emUso = controleMaquinasPositivo.filter(m => m.status === 'EM_USO');
@@ -6974,15 +7013,18 @@ function renderizarListaControlePositivo() {
     const head=document.getElementById('theadControlePositivo'), body=document.getElementById('tbodyControlePositivo'), empty=document.getElementById('emptyControlePositivo');
     let linhas=[];
     if (abaControlePositivoAtual === 'historico') {
-        head.innerHTML='<tr><th>Máquina Positivo</th><th>Movimentação</th><th>Colaborador</th><th>Setor</th><th>Data</th><th>Detalhes</th></tr>';
-        controleMaquinasPositivo.forEach(m => (m.historico || []).forEach(h => linhas.push({maquina:m.maquinaPositivo,...h})));
+        head.innerHTML='<tr><th>Modelo / Máquina</th><th>Movimentação</th><th>Colaborador</th><th>Setor</th><th>Data</th><th>Detalhes</th></tr>';
+        controleMaquinasPositivo.forEach(m => (m.historico || []).forEach(h => linhas.push({maquina:m.modelo || m.maquinaPositivo || '-',...h})));
         linhas.sort((a,b) => String(b.dataHora||'').localeCompare(String(a.dataHora||'')));
         body.innerHTML=linhas.map(h=>'<tr><td>'+escaparControlePositivo(h.maquina)+'</td><td>'+escaparControlePositivo(h.tipo)+'</td><td>'+escaparControlePositivo(h.usuario||'-')+'</td><td>'+escaparControlePositivo(h.setor||'-')+'</td><td>'+escaparControlePositivo(h.dataHora||'-')+'</td><td>'+escaparControlePositivo(h.observacao||h.motivo||'-')+'</td></tr>').join('');
     } else {
         const status=abaControlePositivoAtual==='uso'?'EM_USO':'ESTOQUE_TI';
         const lista=controleMaquinasPositivo.filter(m=>m.status===status);
-        head.innerHTML='<tr><th>Máquina Positivo</th><th>Colaborador</th><th>Setor</th><th>Placa Voke</th><th>Serial Voke</th><th>Status</th></tr>';
-        body.innerHTML=lista.map(m=>'<tr><td><b>'+escaparControlePositivo(m.maquinaPositivo)+'</b></td><td>'+escaparControlePositivo(m.usuarioAtual||'-')+'</td><td>'+escaparControlePositivo(m.setor||'-')+'</td><td>'+escaparControlePositivo(m.placaVoke||'-')+'</td><td>'+escaparControlePositivo(m.serialVoke||'-')+'</td><td><span class="badge '+(status==='EM_USO'?'badge-success':'badge-info')+'">'+(status==='EM_USO'?'Em uso':'Estoque TI')+'</span></td></tr>').join('');
+        head.innerHTML='<tr><th>Tipo</th><th>Modelo</th><th>SN da máquina</th><th>Placa Voke</th><th>SN Voke</th><th>Colaborador</th><th>Setor</th><th>Status</th></tr>';
+        body.innerHTML=lista.map(m=>{
+            const positivo = (m.tipoEquipamento || (m.maquinaPositivo ? 'POSITIVO' : 'VOKE')) === 'POSITIVO';
+            return '<tr><td>'+escaparControlePositivo(positivo?'Positivo':'Voke')+'</td><td><b>'+escaparControlePositivo(m.modelo || m.maquinaPositivo || '-')+'</b></td><td>'+escaparControlePositivo(positivo ? (m.serialMaquina || '-') : '-')+'</td><td>'+escaparControlePositivo(positivo ? '-' : (m.placaVoke || '-'))+'</td><td>'+escaparControlePositivo(positivo ? '-' : (m.serialVoke || '-'))+'</td><td>'+escaparControlePositivo(m.usuarioAtual||'-')+'</td><td>'+escaparControlePositivo(m.setor||'-')+'</td><td><span class="badge '+(status==='EM_USO'?'badge-success':'badge-info')+'">'+(status==='EM_USO'?'Em uso':'Estoque TI')+'</span></td></tr>';
+        }).join('');
         linhas=lista;
     }
     empty.style.display=linhas.length?'none':'flex';
