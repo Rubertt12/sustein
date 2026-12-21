@@ -5691,7 +5691,12 @@
     }
 
     function exportarListaFiltrada() {
-        const { itens: dadosFiltrados, total } = getDadosPaginados(); // Usa a função que já filtra e pagina
+        const dadosFiltrados = reportTabAtual === 'inventario'
+            ? inventarioImportadoRelatorioCache.filter(item => {
+                const texto = Object.values(item || {}).join(" ").toUpperCase();
+                return !termoBuscaRelatorio || texto.includes(termoBuscaRelatorio);
+            })
+            : getDadosPaginados().itens;
 
         if (dadosFiltrados.length === 0) {
             showInfoModal('<span class="material-symbols-rounded">info</span> Exportação Vazia', "Não há dados na lista atual para exportar!");
