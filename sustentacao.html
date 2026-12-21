@@ -7049,7 +7049,7 @@ const CENTRO_CUSTO_SETOR_KEY = 'susteinCentroCustoPorSetor_v1';
 const CENTRO_CUSTO_MAQUINA_KEY = 'susteinCentroCustoPorMaquina_v1';
 function chavePersistenciaCentroCustoMaquina(maquina) {
     if (maquina?.chaveOrigem) return 'ORIGEM:' + String(maquina.chaveOrigem);
-    const norm = v => String(v || '').normalize('NFD').replace(/[\\u0300-\\u036f]/g,'').trim().toUpperCase();
+    const norm = v => String(v || '').normalize('NFD').replace(/[\u0300-\u036f]/g,'').trim().toUpperCase();
     const identificador = maquina?.serialMaquina || maquina?.placaVoke || maquina?.serialVoke;
     if (identificador) return 'ATIVO:' + norm(identificador);
     return 'REG:' + [maquina?.usuarioAtual,maquina?.setor,maquina?.modelo,maquina?.id].map(norm).join('|');
@@ -7086,7 +7086,7 @@ function obterLinhasCentrosCustoIndividuaisParaPlanilha(){
         ]);
 }
 function importarCentrosCustoIndividuaisDaPlanilha(workbook){
-    const normalizar=v=>String(v||'').normalize('NFD').replace(/[\\u0300-\\u036f]/g,'').trim().toLocaleUpperCase('pt-BR');
+    const normalizar=v=>String(v||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').trim().toLocaleUpperCase('pt-BR');
     const nomeAba=workbook.SheetNames.find(n=>normalizar(n)==='CENTRO DE CUSTO POR MAQUINA');
     if(!nomeAba)return false;
     const linhas=XLSX.utils.sheet_to_json(workbook.Sheets[nomeAba],{header:1,defval:'',raw:false});
@@ -7144,7 +7144,7 @@ function obterLinhasCentrosCustoParaPlanilha(){
     return Object.entries(mapa).flatMap(([setor,lista])=>(Array.isArray(lista)?lista:[lista]).filter(Boolean).map(cc=>[setor,String(cc).trim()])).sort((a,b)=>a[0].localeCompare(b[0],'pt-BR')||a[1].localeCompare(b[1],'pt-BR'));
 }
 function importarCentrosCustoDaPlanilha(workbook){
-    const normalizar=v=>String(v||'').normalize('NFD').replace(/[\\u0300-\\u036f]/g,'').trim().toLocaleUpperCase('pt-BR');
+    const normalizar=v=>String(v||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').trim().toLocaleUpperCase('pt-BR');
     const nomeAba=workbook.SheetNames.find(n=>['CENTRO DE CUSTO POR SETOR','CENTROS DE CUSTO'].includes(normalizar(n)));
     if(!nomeAba)return false;
     const linhas=XLSX.utils.sheet_to_json(workbook.Sheets[nomeAba],{header:1,defval:'',raw:false});if(!linhas.length)return false;
@@ -7316,7 +7316,7 @@ function renderizarListaControlePositivo() {
         body.innerHTML=linhas.map(h=>'<tr><td>'+escaparControlePositivo(h.maquina)+'</td><td>'+escaparControlePositivo(h.tipo)+'</td><td>'+escaparControlePositivo(h.usuario||'-')+'</td><td>'+escaparControlePositivo(h.setor||'-')+'</td><td>'+escaparControlePositivo(h.dataHora||'-')+'</td><td>'+escaparControlePositivo(h.observacao||h.motivo||'-')+'</td></tr>').join('');
     } else {
         const status=abaControlePositivoAtual==='uso'?'EM_USO':'ESTOQUE_TI';
-        const normalizarBuscaMaquina = valor => String(valor || '').normalize('NFD').replace(/[\\u0300-\\u036f]/g,'').toLocaleUpperCase('pt-BR').replace(/[^A-Z0-9]/g,'');
+        const normalizarBuscaMaquina = valor => String(valor || '').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLocaleUpperCase('pt-BR').replace(/[^A-Z0-9]/g,'');
         const termoNormalizado = normalizarBuscaMaquina(termoBusca);
         const correspondeBuscaMaquina = m => {
             if (!termoBusca) return true;
@@ -7389,7 +7389,7 @@ function editarMaquinaControlePositivo(idOuRegistro) {
     modal.className='machine-dialog-backdrop';
     const esc=escaparControlePositivo;
     const campo=(id,label,valor,placeholder,wide=false)=>'<div class="machine-field '+(wide?'machine-field-wide':'')+'"><label for="'+id+'">'+label+'</label><input id="'+id+'" type="text" value="'+esc(valor||'')+'" placeholder="'+(placeholder||'')+'" autocomplete="off"></div>';
-    const ehPositivo=String(maquina.modelo||maquina.maquinaPositivo||'').normalize('NFD').replace(/[\\u0300-\\u036f]/g,'').toUpperCase().includes('POSITIVO');
+    const ehPositivo=String(maquina.modelo||maquina.maquinaPositivo||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toUpperCase().includes('POSITIVO');
     modal.innerHTML='<section class="machine-dialog machine-dialog-edit" role="dialog" aria-modal="true" aria-labelledby="tituloEditarMaquina">'+
         '<header class="machine-dialog-top"><div class="machine-dialog-icon edit"><span class="material-symbols-rounded">edit_square</span></div><div class="machine-dialog-heading"><span class="machine-dialog-eyebrow">CADASTRO DO EQUIPAMENTO</span><h3 id="tituloEditarMaquina">Editar máquina</h3><p>Atualize os dados do ativo e do colaborador vinculado.</p></div><button type="button" class="machine-dialog-close" data-fechar aria-label="Fechar"><span class="material-symbols-rounded">close</span></button></header>'+
         '<div class="machine-dialog-asset"><span class="material-symbols-rounded">devices</span><div><strong>'+esc(maquina.modelo||maquina.maquinaPositivo||'Equipamento')+'</strong><small>'+esc(maquina.usuarioAtual||'Sem colaborador')+' · '+esc(maquina.setor||'Sem setor')+'</small></div><span class="machine-status-pill">'+(maquina.status==='ESTOQUE_TI'?'ESTOQUE TI':'EM USO')+'</span></div>'+
@@ -7426,7 +7426,7 @@ function editarMaquinaControlePositivo(idOuRegistro) {
         const setor=ler('editMaquinaSetor').toUpperCase();
         const centroCusto=ler('editMaquinaCentroCusto').toUpperCase();
         if(!modelo){showToast('Informe o modelo ou a marca.','warning');return;}
-        const ehPositivoNovo=String(modelo).normalize('NFD').replace(/[\\u0300-\\u036f]/g,'').toUpperCase().includes('POSITIVO');
+        const ehPositivoNovo=String(modelo).normalize('NFD').replace(/[\u0300-\u036f]/g,'').toUpperCase().includes('POSITIVO');
         if(ehPositivoNovo&&!serialMaquina){showToast('Informe o SN da máquina Positivo.','warning');return;}
         if(!ehPositivoNovo&&!serialMaquina&&!placaVoke&&!serialVoke){showToast('Informe ao menos um identificador da máquina.','warning');return;}
         maquina.modelo=modelo.toUpperCase();
