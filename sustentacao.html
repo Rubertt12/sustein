@@ -5699,7 +5699,19 @@
         }
 
         let dadosParaExportar;
-        if (reportTabAtual === 'computadores') {
+        if (reportTabAtual === 'inventario') {
+            dadosParaExportar = inventarioImportadoRelatorioCache.filter(item => {
+                const texto = Object.values(item || {}).join(" ").toUpperCase();
+                return !termoBuscaRelatorio || texto.includes(termoBuscaRelatorio);
+            }).map(item => ({
+                "Usuário": item[vokeKeys.usuario] || item.Usuario || item.USUARIO || item.NOME || "",
+                "Placa Voke": item[vokeKeys.placa] || item["PLACA VOKE"] || item.PLACA || "",
+                "Serial Voke": item[vokeKeys.serial] || item["SERIAL VOKE"] || item.SERIAL || "",
+                "Positivo": item[localizarColunaImportacao(Object.keys(item || {}), ["POSITIVO","NOME POSITIVO","PLACA POSITIVO"]) || "Positivo"] || "",
+                "Setor": item[localizarColunaImportacao(Object.keys(item || {}), ["SETOR","DEPARTAMENTO"]) || "Setor"] || "",
+                "Origem": "Importação manual"
+            }));
+        } else if (reportTabAtual === 'computadores') {
             dadosParaExportar = dadosFiltrados.map(t => ({
                 "Usuário": t.usuario,
                 "Placa Voke": t.placaVoke,
