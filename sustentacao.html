@@ -491,6 +491,17 @@
 
     <!-- PAINEL DE DEVOLUÇÕES E ESTOQUE DE MÁQUINAS POSITIVO -->
     <div id="panel-devolucoes" class="ms-panel">
+        <div class="lifecycle-collapse-toolbar">
+            <div class="lifecycle-collapse-copy">
+                <span class="material-symbols-rounded">tune</span>
+                <div><strong>Operações do Estoque TI</strong><small>Recolha os formulários para liberar espaço na tela.</small></div>
+            </div>
+            <button id="lifecycleCollapseBtn" type="button" class="ms-btn ms-btn-secondary" onclick="toggleLifecycleSections()" aria-expanded="true" aria-controls="lifecycleSectionsContent">
+                <span id="lifecycleCollapseIcon" class="material-symbols-rounded">unfold_less</span>
+                <span id="lifecycleCollapseText">Recolher seções</span>
+            </button>
+        </div>
+        <div id="lifecycleSectionsContent" class="lifecycle-sections-content">
         <div class="card" style="margin-bottom:18px;">
             <div class="card-title"><span class="material-symbols-rounded">inventory_2</span> Ciclo de vida dos equipamentos</div>
             <p style="color:var(--text-secondary);font-size:13px;margin:0;">Registre devoluções, mantenha equipamentos no Estoque TI e faça uma nova entrega sem apagar o histórico dos usuários anteriores.</p>
@@ -530,6 +541,7 @@
                 <div class="input-group"><label for="estoqueManualSerialVoke">SN Voke</label><input id="estoqueManualSerialVoke" type="text" placeholder="Serial Voke (se houver)"></div>
             </div>
             <div class="action-container"><button class="ms-btn btn-success" onclick="adicionarMaquinaManualEstoque()"><span class="material-symbols-rounded">add</span> Cadastrar no Estoque TI</button></div>
+        </div>
         </div>
         <div class="card">
             <div class="card-title"><span class="material-symbols-rounded">devices</span> Máquinas em uso e Estoque TI</div>
@@ -7544,6 +7556,20 @@ async function entregarMaquinaEstoquePositivo() {
     document.getElementById('estoqueNovoSetor').value='';
     showToast('Máquina entregue e vinculada ao novo colaborador. Histórico preservado.','success');
 }
+function toggleLifecycleSections(forceState) {
+    const content = document.getElementById('lifecycleSectionsContent');
+    const button = document.getElementById('lifecycleCollapseBtn');
+    const icon = document.getElementById('lifecycleCollapseIcon');
+    const label = document.getElementById('lifecycleCollapseText');
+    if (!content || !button) return;
+    const recolhido = typeof forceState === 'boolean' ? forceState : !content.classList.contains('is-collapsed');
+    content.classList.toggle('is-collapsed', recolhido);
+    button.setAttribute('aria-expanded', String(!recolhido));
+    if (icon) icon.textContent = recolhido ? 'unfold_more' : 'unfold_less';
+    if (label) label.textContent = recolhido ? 'Expandir seções' : 'Recolher seções';
+    try { localStorage.setItem('susteinLifecycleSectionsCollapsed_v1', recolhido ? '1' : '0'); } catch (e) {}
+}
+
 document.addEventListener('DOMContentLoaded', () => {
     inicializarControleMaquinasPositivo();
     atualizarControleMaquinasPositivo();
@@ -7618,6 +7644,21 @@ document.addEventListener('DOMContentLoaded', () => {
 @keyframes machineDialogIn{from{opacity:0;transform:translateY(10px) scale(.985)}to{opacity:1;transform:translateY(0) scale(1)}}
 @media(max-width:560px){.machine-dialog{padding:18px;border-radius:18px}.machine-dialog-heading h3{font-size:19px}.machine-form-grid{grid-template-columns:1fr;gap:11px}.machine-field-wide{grid-column:auto}.machine-dialog-actions{gap:8px}.machine-btn{flex:1;padding:0 10px}.machine-dialog-asset{align-items:flex-start;flex-wrap:wrap}.machine-status-pill{margin-left:auto}}
 @media(prefers-reduced-motion:reduce){.machine-dialog-backdrop,.machine-dialog{animation:none}.machine-icon-btn,.machine-btn{transition:none}}
+
+<style id="lifecycle-sections-collapse">
+.lifecycle-collapse-toolbar{display:flex;align-items:center;justify-content:space-between;gap:14px;padding:14px 16px;margin:0 0 14px;border:1px solid var(--border-color);border-radius:14px;background:var(--card-bg);box-shadow:0 3px 12px rgba(15,23,42,.04)}
+.lifecycle-collapse-copy{display:flex;align-items:center;gap:11px;min-width:0}
+.lifecycle-collapse-copy>.material-symbols-rounded{display:grid;place-items:center;width:38px;height:38px;border-radius:12px;background:rgba(13,148,136,.11);color:#0d9488;font-size:21px;flex:0 0 auto}
+.lifecycle-collapse-copy>div{display:flex;flex-direction:column;gap:3px}
+.lifecycle-collapse-copy strong{font-size:13px;color:var(--text-primary)}
+.lifecycle-collapse-copy small{font-size:11px;color:var(--text-secondary)}
+.lifecycle-collapse-toolbar button{display:inline-flex;align-items:center;justify-content:center;gap:7px;white-space:nowrap;flex:0 0 auto}
+.lifecycle-sections-content{display:grid;grid-template-rows:1fr;opacity:1;transition:grid-template-rows .24s ease,opacity .2s ease}
+.lifecycle-sections-content.is-collapsed{grid-template-rows:0fr;opacity:0;pointer-events:none}
+.lifecycle-sections-content>*{min-height:0;overflow:hidden}
+@media(max-width:560px){.lifecycle-collapse-toolbar{align-items:flex-start;flex-direction:column}.lifecycle-collapse-toolbar button{width:100%}}
+@media(prefers-reduced-motion:reduce){.lifecycle-sections-content{transition:none}}
+</style>
 </style>
 </body>
 </html>
