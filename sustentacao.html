@@ -3306,7 +3306,7 @@
             const importadosPersistidos = await db.ativosImportados.toArray();
             if (importadosPersistidos.length) {
                 const existentes = await db.ativos.toArray();
-                const normalizar = valor => String(valor ?? '').trim().toUpperCase().replace(/\\s+/g, '');
+                const normalizar = valor => String(valor ?? '').trim().toUpperCase().replace(/\s+/g, '');
                 const placas = new Set(existentes.map(item => normalizar(item[vokeKeys.placa])).filter(Boolean));
                 const seriais = new Set(existentes.map(item => normalizar(item[vokeKeys.serial])).filter(Boolean));
                 const chavePositivo = item => localizarColunaImportacao(Object.keys(item || {}), ['POSITIVO','NOME POSITIVO','PLACA POSITIVO']) || 'Positivo';
@@ -6327,10 +6327,10 @@ window.addEventListener('DOMContentLoaded', () => {
 let importacaoInventarioPendente = [];
 
 function normalizarCabecalhoImportacao(valor) {
-    return String(valor || '').normalize('NFD').replace(/[\\u0300-\\u036f]/g, '').toUpperCase().replace(/[^A-Z0-9]/g, '');
+    return String(valor || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toUpperCase().replace(/[^A-Z0-9]/g, '');
 }
 function normalizarIdentificadorImportacao(valor) {
-    return String(valor ?? '').trim().toUpperCase().replace(/\\s+/g, '');
+    return String(valor ?? '').trim().toUpperCase().replace(/\s+/g, '');
 }
 function escaparHtmlImportacao(valor) {
     return String(valor ?? '').replace(/[&<>"']/g, caractere => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[caractere]));
@@ -6376,7 +6376,7 @@ async function prepararImportacaoInventario(event) {
     preview.style.display = 'none';
     try {
         let workbook;
-        if (/\\.txt$/i.test(arquivo.name) || /\\.csv$/i.test(arquivo.name)) {
+        if (/\.txt$/i.test(arquivo.name) || /\.csv$/i.test(arquivo.name)) {
             workbook = XLSX.read(await arquivo.text(), {type:'string'});
         } else {
             workbook = XLSX.read(await arquivo.arrayBuffer(), {type:'array'});
