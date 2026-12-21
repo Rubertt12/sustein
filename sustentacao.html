@@ -2449,6 +2449,31 @@
 
     let inventarioImportadoRelatorioCache = [];
 
+    function normalizarNomeRelatorio(valor) {
+        return String(valor || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').trim().replace(/\s+/g, ' ').toUpperCase();
+    }
+
+    function obterRegistrosComputadoresRelatorio() {
+        const registros = trocasRealizadas.map(item => ({ ...item, __importado: false }));
+        const nomes = new Set(registros.map(item => normalizarNomeRelatorio(item.usuario)).filter(Boolean));
+        const ids = new Set(registros.flatMap(item => [item.placaVoke, item.serialVoke, item.maquinaPositivo].map(normalizarIdentificadorImportacao)).filter(Boolean));
+        inventarioImportadoRelatorioCache.forEach(item => {
+            const chaves = Object.keys(item || {});
+            const usuario = String(item[localizarColunaImportacao(chaves, ['USUARIO','NOME','COLABORADOR']) || vokeKeys.usuario] || '').trim();
+            const placa = String(item[localizarColunaImportacao(chaves, ['PLACA VOKE','PLACA']) || vokeKeys.placa] || '').trim();
+            const serial = String(item[localizarColunaImportacao(chaves, ['SERIAL VOKE','SERIAL']) || vokeKeys.serial] || '').trim();
+            const positivo = String(item[localizarColunaImportacao(chaves, ['POSITIVO','NOME POSITIVO','PLACA POSITIVO']) || 'Positivo'] || '').trim();
+            const setor = String(item[localizarColunaImportacao(chaves, ['SETOR','DEPARTAMENTO']) || 'Setor'] || '').trim();
+            const nome = normalizarNomeRelatorio(usuario);
+            const identificadores = [placa, serial, positivo].map(normalizarIdentificadorImportacao).filter(Boolean);
+            if ((nome && nomes.has(nome)) || identificadores.some(id => ids.has(id))) return;
+            if (nome) nomes.add(nome);
+            identificadores.forEach(id => ids.add(id));
+            registros.push({usuario, placaVoke:placa, serialVoke:serial, maquinaPositivo:positivo, setor, dataHora:'', status:'IMPORTADO', __importado:true});
+        });
+        return registros;
+    }
+
     async function carregarInventarioImportadoRelatorio() {
         const tbody = document.querySelector("#tabelaInventarioImportado tbody");
         const vazio = document.getElementById("emptyInventarioImportado");
@@ -4641,7 +4666,7 @@
         const end = endDate ? new Date(endDate) : null;
         if(end) end.setHours(23, 59, 59, 999);
 
-        const sourceArray = reportTabAtual === 'computadores' ? trocasRealizadas : trocasMonitores;
+        const sourceArray = reportTabAtual === 'computadores' ? obterRegistrosComputadoresRelatorio() : trocasMonitores;
 
         const dadosFiltrados = sourceArray.filter(t => {
             let textMatch;
@@ -4705,12 +4730,14 @@
         itens.forEach((troca) => {
             const indexOriginal = trocasRealizadas.indexOf(troca);
             const row = document.createElement("tr");
-            row.innerHTML = `<td><b>${troca.usuario}</b></td><td>${troca.placaVoke}</td><td>${troca.serialVoke}</td><td>${troca.maquinaPositivo}</td><td>${troca.setor}</td><td>${troca.dataHora || '-'}</td><td>${getStatusBadge(troca.status)}</td>
-                             <td class="action-buttons">
-                                <button class="btn-icon btn-copy" onclick="copiarDadosTroca(${indexOriginal})" title="Copiar Dados"><span class="material-symbols-rounded">content_copy</span></button>
-                                <button class="btn-icon btn-editar" onclick="editarTroca(${indexOriginal})" title="Editar Troca"><span class="material-symbols-rounded">edit</span></button>
-                                <button class="btn-icon btn-remover" onclick="removerTroca(${indexOriginal})" title="Remover Troca"><span class="material-symbols-rounded">delete</span></button>
-                             </td>`;
+            const acoes = troca.__importado
+                ? '<td><span class="badge badge-info">Importado</span></td>'
+                : `<td class="action-buttons">
+                    <button class="btn-icon btn-copy" onclick="copiarDadosTroca(${indexOriginal})" title="Copiar Dados"><span class="material-symbols-rounded">content_copy</span></button>
+                    <button class="btn-icon btn-editar" onclick="editarTroca(${indexOriginal})" title="Editar Troca"><span class="material-symbols-rounded">edit</span></button>
+                    <button class="btn-icon btn-remover" onclick="removerTroca(${indexOriginal})" title="Remover Troca"><span class="material-symbols-rounded">delete</span></button>
+                  </td>`;
+            row.innerHTML = `<td><b>${escaparHtmlImportacao(troca.usuario)}</b></td><td>${escaparHtmlImportacao(troca.placaVoke)}</td><td>${escaparHtmlImportacao(troca.serialVoke)}</td><td>${escaparHtmlImportacao(troca.maquinaPositivo)}</td><td>${escaparHtmlImportacao(troca.setor)}</td><td>${escaparHtmlImportacao(troca.dataHora || '-')}</td><td>${getStatusBadge(troca.status || 'IMPORTADO')}</td>${acoes}`;
             tbody.appendChild(row);
         });
 
@@ -5712,12 +5739,7 @@
     }
 
     function exportarListaFiltrada() {
-        const dadosFiltrados = reportTabAtual === 'inventario'
-            ? inventarioImportadoRelatorioCache.filter(item => {
-                const texto = Object.values(item || {}).join(" ").toUpperCase();
-                return !termoBuscaRelatorio || texto.includes(termoBuscaRelatorio);
-            })
-            : getDadosPaginados().itens;
+        const dadosFiltrados = getDadosPaginados().itens;
 
         if (dadosFiltrados.length === 0) {
             showInfoModal('<span class="material-symbols-rounded">info</span> Exportação Vazia', "Não há dados na lista atual para exportar!");
@@ -5725,19 +5747,7 @@
         }
 
         let dadosParaExportar;
-        if (reportTabAtual === 'inventario') {
-            dadosParaExportar = inventarioImportadoRelatorioCache.filter(item => {
-                const texto = Object.values(item || {}).join(" ").toUpperCase();
-                return !termoBuscaRelatorio || texto.includes(termoBuscaRelatorio);
-            }).map(item => ({
-                "Usuário": item[vokeKeys.usuario] || item.Usuario || item.USUARIO || item.NOME || "",
-                "Placa Voke": item[vokeKeys.placa] || item["PLACA VOKE"] || item.PLACA || "",
-                "Serial Voke": item[vokeKeys.serial] || item["SERIAL VOKE"] || item.SERIAL || "",
-                "Positivo": item[localizarColunaImportacao(Object.keys(item || {}), ["POSITIVO","NOME POSITIVO","PLACA POSITIVO"]) || "Positivo"] || "",
-                "Setor": item[localizarColunaImportacao(Object.keys(item || {}), ["SETOR","DEPARTAMENTO"]) || "Setor"] || "",
-                "Origem": "Importação manual"
-            }));
-        } else if (reportTabAtual === 'computadores') {
+        if (reportTabAtual === 'computadores') {
             dadosParaExportar = dadosFiltrados.map(t => ({
                 "Usuário": t.usuario,
                 "Placa Voke": t.placaVoke,
@@ -6180,6 +6190,9 @@
 
     // --- INICIALIZAÇÃO E EVENTOS GLOBAIS ---
     window.addEventListener('DOMContentLoaded', async () => {
+        try { inventarioImportadoRelatorioCache = await db.ativosImportados.toArray(); }
+        catch (erro) { console.warn('Não foi possível carregar os ativos importados:', erro); }
+
         // Aplica o tema salvo
         // Initialize global state variables from localStorage or defaults
         dockPosition = localStorage.getItem('dockPosition') || 'left';
@@ -6576,7 +6589,7 @@ async function confirmarImportacaoInventario() {
         importacaoInventarioPendente = [];
         document.getElementById('preview-import-inventario').style.display = 'none';
         document.getElementById('uploadInventarioMassa').value = '';
-        if (typeof carregarInventarioImportadoRelatorio === 'function') await carregarInventarioImportadoRelatorio();
+        inventarioImportadoRelatorioCache = await db.ativosImportados.toArray();
         if (typeof atualizarDashboard === 'function') await atualizarDashboard();
         if (typeof showToast === 'function') showToast(finais.length + ' ativo(s) importado(s) com sucesso! Relatório e KPIs atualizados.', 'success');
     } catch (erro) {
