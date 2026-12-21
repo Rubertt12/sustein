@@ -7320,7 +7320,13 @@ function renderizarListaControlePositivo() {
         const termoNormalizado = normalizarBuscaMaquina(termoBusca);
         const correspondeBuscaMaquina = m => {
             if (!termoBusca) return true;
-            const campos = [m.modelo,m.maquinaPositivo,m.serialMaquina,m.placaVoke,m.serialVoke,m.usuarioAtual,m.setor,m.centroCusto];
+            // Inclui o CC individual da máquina e aliases usados em planilhas importadas.
+            // A busca é global dentro da aba atual: não depende do setor nem do colaborador.
+            const campos = [
+                m.modelo, m.maquinaPositivo, m.serialMaquina, m.placaVoke,
+                m.serialVoke, m.usuarioAtual, m.setor,
+                m.centroCusto, m.centro_custo, m.centroDeCusto, m.cc
+            ];
             if (campos.some(v => normalizarBuscaMaquina(v).includes(termoNormalizado))) return true;
             // "TI" também localiza o setor escrito por extenso como Tecnologia da Informação.
             const setorNormalizado = normalizarBuscaMaquina(m.setor);
