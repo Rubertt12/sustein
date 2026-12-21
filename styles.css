@@ -4952,3 +4952,11 @@ body.dark-mode .machine-dialog textarea {
   color: #e8eef7 !important;
   border-color: #34445b !important;
 }
+
+
+/* KPI: respeitar a visibilidade configurada mesmo com estilos antigos !important. */
+body .kpi-card[hidden],
+body .card[hidden][data-kpi-id],
+body [data-kpi-id][hidden] {
+  display: none !important;
+}
