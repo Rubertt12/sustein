@@ -5232,6 +5232,9 @@
             if (typeof importarCentrosCustoDaPlanilha === 'function') {
                 importarCentrosCustoDaPlanilha(workbook);
             }
+            if (typeof importarCentrosCustoIndividuaisDaPlanilha === 'function') {
+                importarCentrosCustoIndividuaisDaPlanilha(workbook);
+            }
 
             const lerTabela = nomeAba => {
                 if (!nomeAba) return { headers: [], rows: [] };
@@ -5642,6 +5645,13 @@
             ['Setor','Centro de custo'],
             obterLinhasCentrosCustoParaPlanilha(),
             'Centro de Custo por Setor'
+        );
+
+        // Registro persistente do CC individual associado a cada equipamento.
+        criarAba(
+            ['Chave do equipamento','SN da máquina','Placa Voke','SN Voke','Colaborador','Setor','Centro de custo'],
+            obterLinhasCentrosCustoIndividuaisParaPlanilha(),
+            'Centro de Custo por Máquina'
         );
 
         try {
@@ -7019,6 +7029,40 @@ function reaplicarCentrosCustoIndividuaisPersistidos() {
         const chave=chavePersistenciaCentroCustoMaquina(maquina);
         if(Object.prototype.hasOwnProperty.call(mapa,chave)) maquina.centroCusto=mapa[chave];
     });
+}
+function obterLinhasCentrosCustoIndividuaisParaPlanilha(){
+    return (Array.isArray(controleMaquinasPositivo)?controleMaquinasPositivo:[])
+        .filter(m=>String(m?.centroCusto||'').trim())
+        .map(m=>[
+            chavePersistenciaCentroCustoMaquina(m),
+            m.serialMaquina||m.maquinaPositivo||'',
+            m.placaVoke||'',
+            m.serialVoke||'',
+            m.usuarioAtual||'',
+            m.setor||'',
+            String(m.centroCusto||'').trim().toLocaleUpperCase('pt-BR')
+        ]);
+}
+function importarCentrosCustoIndividuaisDaPlanilha(workbook){
+    const normalizar=v=>String(v||'').normalize('NFD').replace(/[\\u0300-\\u036f]/g,'').trim().toLocaleUpperCase('pt-BR');
+    const nomeAba=workbook.SheetNames.find(n=>normalizar(n)==='CENTRO DE CUSTO POR MAQUINA');
+    if(!nomeAba)return false;
+    const linhas=XLSX.utils.sheet_to_json(workbook.Sheets[nomeAba],{header:1,defval:'',raw:false});
+    if(linhas.length<2)return false;
+    const cab=linhas[0].map(normalizar);
+    const iK=cab.findIndex(v=>v.includes('CHAVE'));
+    const iC=cab.findIndex(v=>v.includes('CENTRO')&&v.includes('CUSTO'));
+    if(iK<0||iC<0)return false;
+    const mapa=obterCentrosCustoIndividuaisPersistidos();
+    linhas.slice(1).forEach(l=>{
+        const chave=String(l[iK]||'').trim();
+        const cc=String(l[iC]||'').trim().toLocaleUpperCase('pt-BR');
+        if(chave&&cc)mapa[chave]=cc;
+    });
+    localStorage.setItem(CENTRO_CUSTO_MAQUINA_KEY,JSON.stringify(mapa));
+    reaplicarCentrosCustoIndividuaisPersistidos();
+    salvarControleMaquinasPositivo();
+    return true;
 }
 function normalizarSetorCentroCusto(valor) {
     return String(valor || '').normalize('NFD').replace(/[\u0300-\u036f]/g,'')
