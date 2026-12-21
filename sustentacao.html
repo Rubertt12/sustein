@@ -7343,7 +7343,7 @@ function renderizarListaControlePositivo() {
         const filtroFabricante=document.getElementById('filtroFabricanteMaquinas');
         const fabricanteSelecionado=filtroFabricante ? filtroFabricante.value : 'TODAS';
         const identificarFabricante=m=>{
-            const dados=[m.fabricante,m.marca,m.modelo,m.maquinaPositivo,m.tipo].filter(Boolean).join(' ').normalize('NFD').replace(/[\\u0300-\\u036f]/g,'').toUpperCase();
+            const dados=[m.fabricante,m.marca,m.modelo,m.maquinaPositivo,m.tipo].filter(Boolean).join(' ').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toUpperCase();
             if(/POSITIVO/.test(dados)) return 'POSITIVO';
             if(/DELL|LATITUDE|OPTIPLEX|PRECISION|VOSTRO|INSPIRON|XPS/.test(dados)) return 'DELL';
             if(/LENOVO|THINKPAD|THINKCENTRE|THINKBOOK|IDEAPAD|THINKSTATION/.test(dados)) return 'LENOVO';
