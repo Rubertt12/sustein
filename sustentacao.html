@@ -546,10 +546,12 @@
             </div>
             <div id="paginacaoControlePositivo" style="display:none;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;padding:12px 4px;margin-top:8px;">
                 <span id="infoPaginacaoControlePositivo" style="font-size:13px;color:var(--text-secondary,#64748b);"></span>
-                <div style="display:flex;align-items:center;gap:8px;">
-                    <button type="button" id="btnAnteriorControlePositivo" class="ms-btn btn-secondary" style="padding:8px 12px;">Anterior</button>
-                    <span id="paginaAtualControlePositivo" style="font-size:13px;font-weight:600;min-width:70px;text-align:center;"></span>
-                    <button type="button" id="btnProximaControlePositivo" class="ms-btn btn-secondary" style="padding:8px 12px;">Próxima</button>
+                <div class="machine-pagination-controls" style="display:flex;align-items:center;gap:6px;">
+                    <button type="button" id="btnPrimeiraControlePositivo" class="ms-btn btn-secondary pagination-arrow" title="Primeira página" aria-label="Primeira página"><span class="material-symbols-rounded">keyboard_double_arrow_left</span></button>
+                    <button type="button" id="btnAnteriorControlePositivo" class="ms-btn btn-secondary pagination-arrow" title="Página anterior" aria-label="Página anterior"><span class="material-symbols-rounded">chevron_left</span></button>
+                    <span id="paginaAtualControlePositivo" style="font-size:13px;font-weight:600;min-width:82px;text-align:center;"></span>
+                    <button type="button" id="btnProximaControlePositivo" class="ms-btn btn-secondary pagination-arrow" title="Próxima página" aria-label="Próxima página"><span class="material-symbols-rounded">chevron_right</span></button>
+                    <button type="button" id="btnUltimaControlePositivo" class="ms-btn btn-secondary pagination-arrow" title="Última página" aria-label="Última página"><span class="material-symbols-rounded">keyboard_double_arrow_right</span></button>
                 </div>
             </div>
             <div id="emptyControlePositivo" class="empty-state-box" style="display:none;padding:30px;"><p>Nenhum registro encontrado nesta visualização.</p></div>
@@ -5071,28 +5073,33 @@
     const totalPaginas = Math.ceil(totalItens / itensPorPagina);
     const container = document.getElementById("paginacaoTrocas");
     container.innerHTML = "";
-
     if (totalPaginas <= 1) return;
 
-    // 1. Botão Anterior
-    const btnPrev = document.createElement("button");
-    btnPrev.innerText = "Anterior";
-    btnPrev.className = "page-btn nav-btn";
-    btnPrev.disabled = paginaAtual === 1;
-    btnPrev.onclick = () => {
-        if (paginaAtual > 1) {
-            paginaAtual--;
+    const criarBotaoSeta = (icone, titulo, destino, desabilitado) => {
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.className = "page-btn nav-btn pagination-arrow";
+        btn.innerHTML = '<span class="material-symbols-rounded" aria-hidden="true">' + icone + '</span>';
+        btn.title = titulo;
+        btn.setAttribute("aria-label", titulo);
+        btn.disabled = desabilitado;
+        btn.onclick = () => {
+            paginaAtual = destino;
             atualizarVisualizacaoRelatorio();
-        }
+        };
+        container.appendChild(btn);
     };
-    container.appendChild(btnPrev);
 
-    // 2. Botões Numéricos
+    criarBotaoSeta("keyboard_double_arrow_left", "Primeira página", 1, paginaAtual === 1);
+    criarBotaoSeta("chevron_left", "Página anterior", Math.max(1, paginaAtual - 1), paginaAtual === 1);
+
     for (let i = 1; i <= totalPaginas; i++) {
         const btn = document.createElement("button");
+        btn.type = "button";
         btn.innerText = i;
-        // Adiciona a classe 'active' se for a página atual
         btn.className = `page-btn ${i === paginaAtual ? 'active' : ''}`;
+        btn.setAttribute("aria-label", "Página " + i);
+        if (i === paginaAtual) btn.setAttribute("aria-current", "page");
         btn.onclick = () => {
             paginaAtual = i;
             atualizarVisualizacaoRelatorio();
@@ -5100,18 +5107,8 @@
         container.appendChild(btn);
     }
 
-    // 3. Botão Próximo
-    const btnNext = document.createElement("button");
-    btnNext.innerText = "Proximo";
-    btnNext.className = "page-btn nav-btn";
-    btnNext.disabled = paginaAtual === totalPaginas;
-    btnNext.onclick = () => {
-        if (paginaAtual < totalPaginas) {
-            paginaAtual++;
-            atualizarVisualizacaoRelatorio();
-        }
-    };
-    container.appendChild(btnNext);
+    criarBotaoSeta("chevron_right", "Próxima página", Math.min(totalPaginas, paginaAtual + 1), paginaAtual === totalPaginas);
+    criarBotaoSeta("keyboard_double_arrow_right", "Última página", totalPaginas, paginaAtual === totalPaginas);
 }
 
     function atualizarSeletorSetores() {
@@ -7364,15 +7361,21 @@ function renderizarListaControlePositivo() {
         const paginacao=document.getElementById('paginacaoControlePositivo');
         const info=document.getElementById('infoPaginacaoControlePositivo');
         const paginaLabel=document.getElementById('paginaAtualControlePositivo');
+        const primeira=document.getElementById('btnPrimeiraControlePositivo');
         const anterior=document.getElementById('btnAnteriorControlePositivo');
         const proxima=document.getElementById('btnProximaControlePositivo');
+        const ultima=document.getElementById('btnUltimaControlePositivo');
         paginacao.style.display=lista.length?'flex':'none';
         info.textContent=lista.length ? 'Mostrando '+(inicio+1)+'–'+Math.min(inicio+PAGINACAO_MAQUINAS_POR_PAGINA,lista.length)+' de '+lista.length+' máquinas' : 'Nenhuma máquina';
         paginaLabel.textContent='Página '+paginaAtual+' de '+totalPaginas;
+        primeira.disabled=paginaAtual<=1;
         anterior.disabled=paginaAtual<=1;
         proxima.disabled=paginaAtual>=totalPaginas;
+        ultima.disabled=paginaAtual>=totalPaginas;
+        primeira.onclick=()=>{paginaAtualControlePositivo=1;renderizarListaControlePositivo();};
         anterior.onclick=()=>mudarPaginaControlePositivo(-1);
         proxima.onclick=()=>mudarPaginaControlePositivo(1);
+        ultima.onclick=()=>{paginaAtualControlePositivo=totalPaginas;renderizarListaControlePositivo();};
     }
     if(abaControlePositivoAtual==='historico') document.getElementById('paginacaoControlePositivo').style.display='none';
     empty.style.display=linhas.length?'none':'flex';
@@ -7526,6 +7529,13 @@ document.addEventListener('DOMContentLoaded', () => {
 </script>
 
 
+<style id="pagination-arrow-polish">
+.pagination-arrow{display:inline-flex!important;align-items:center;justify-content:center;min-width:36px;min-height:36px;padding:6px!important;line-height:1}
+.pagination-arrow .material-symbols-rounded{font-size:21px;line-height:1}
+.pagination-arrow:disabled{opacity:.35;cursor:not-allowed}
+#paginacaoTrocas .pagination-arrow{width:36px;height:36px}
+@media(max-width:560px){.machine-pagination-controls{gap:4px!important}.pagination-arrow{min-width:34px;min-height:34px}}
+</style>
 <style id="machine-dialog-polish">
 .machine-row-actions{display:flex;align-items:center;justify-content:center;gap:8px;min-width:84px}
 .machine-icon-btn{width:36px;height:36px;display:inline-flex;align-items:center;justify-content:center;border:1px solid transparent;border-radius:11px;cursor:pointer;transition:transform .18s ease,background .18s ease,border-color .18s ease;box-shadow:0 1px 2px rgba(15,23,42,.06)}
