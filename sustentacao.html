@@ -7343,10 +7343,11 @@ function renderizarListaControlePositivo() {
         const filtroFabricante=document.getElementById('filtroFabricanteMaquinas');
         const fabricanteSelecionado=filtroFabricante ? filtroFabricante.value : 'TODAS';
         const identificarFabricante=m=>{
-            const dados=[m.fabricante,m.marca,m.modelo,m.maquinaPositivo,m.tipo].filter(Boolean).join(' ').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toUpperCase();
-            if(/POSITIVO/.test(dados)) return 'POSITIVO';
-            if(/DELL|LATITUDE|OPTIPLEX|PRECISION|VOSTRO|INSPIRON|XPS/.test(dados)) return 'DELL';
-            if(/LENOVO|THINKPAD|THINKCENTRE|THINKBOOK|IDEAPAD|THINKSTATION/.test(dados)) return 'LENOVO';
+            // O filtro considera exclusivamente o campo Modelo do equipamento.
+            const modelo=String(m.modelo || '').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toUpperCase().trim();
+            if(/(^|[^A-Z])POSITIVO([^A-Z]|$)/.test(modelo)) return 'POSITIVO';
+            if(/(^|[^A-Z])(DELL|LATITUDE|OPTIPLEX|PRECISION|VOSTRO|INSPIRON|XPS)([^A-Z]|$)/.test(modelo)) return 'DELL';
+            if(/(^|[^A-Z])(LENOVO|THINKPAD|THINKCENTRE|THINKBOOK|IDEAPAD|THINKSTATION)([^A-Z]|$)/.test(modelo)) return 'LENOVO';
             return 'OUTROS';
         };
         const lista=controleMaquinasPositivo.filter(m=>m.status===status && !maquinaEstaExcluidaRelatorio(m) && correspondeBuscaMaquina(m) && (fabricanteSelecionado==='TODAS' || identificarFabricante(m)===fabricanteSelecionado));
