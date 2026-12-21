@@ -5637,7 +5637,7 @@
             'Agendamentos Monitores'
         );
 
-        // Aba mestre: um centro de custo por setor, reutilizado por todas as máquinas.
+        // Aba mestre: vários centros de custo por setor, com seleção individual por máquina.
         criarAba(
             ['Setor','Centro de custo'],
             obterLinhasCentrosCustoParaPlanilha(),
@@ -6990,51 +6990,42 @@ function normalizarSetorCentroCusto(valor) {
 }
 function obterCentrosCustoPorSetor() {
     try {
-        const salvo = JSON.parse(localStorage.getItem(CENTRO_CUSTO_SETOR_KEY) || '{}');
-        return salvo && typeof salvo === 'object' && !Array.isArray(salvo) ? salvo : {};
-    } catch (e) { return {}; }
+        const salvo=JSON.parse(localStorage.getItem(CENTRO_CUSTO_SETOR_KEY)||'{}'), mapa={};
+        if(!salvo||typeof salvo!=='object'||Array.isArray(salvo)) return mapa;
+        Object.entries(salvo).forEach(([setor,valores])=>{
+            const lista=Array.isArray(valores)?valores:[valores];
+            mapa[normalizarSetorCentroCusto(setor)]=[...new Set(lista.map(v=>String(v||'').trim().toLocaleUpperCase('pt-BR')).filter(Boolean))];
+        });
+        return mapa;
+    } catch(e){return {};}
 }
-function aplicarCentrosCustoPorSetor() {
-    const mapa = obterCentrosCustoPorSetor();
-    controleMaquinasPositivo.forEach(registro => {
-        if (registro.status !== 'EM_USO') return;
-        const setor = normalizarSetorCentroCusto(registro.setor);
-        if (setor && Object.prototype.hasOwnProperty.call(mapa, setor)) {
-            registro.centroCusto = mapa[setor];
-        }
-    });
+function salvarCentrosCustoPorSetor(mapa){localStorage.setItem(CENTRO_CUSTO_SETOR_KEY,JSON.stringify(mapa));}
+function obterOpcoesCentroCusto(setor){const chave=normalizarSetorCentroCusto(setor),mapa=obterCentrosCustoPorSetor();return chave?(mapa[chave]||[]):[];}
+function cadastrarOpcaoCentroCusto(setor,centro){
+    const chave=normalizarSetorCentroCusto(setor),valor=String(centro||'').trim().toLocaleUpperCase('pt-BR');
+    if(!chave||!valor)return;
+    const mapa=obterCentrosCustoPorSetor();mapa[chave]=[...new Set([...(mapa[chave]||[]),valor])];salvarCentrosCustoPorSetor(mapa);
 }
-
-function obterLinhasCentrosCustoParaPlanilha() {
-    const mapa = obterCentrosCustoPorSetor();
-    return Object.entries(mapa)
-        .filter(([setor, centroCusto]) => setor && String(centroCusto || '').trim())
-        .sort(([a],[b]) => a.localeCompare(b, 'pt-BR'))
-        .map(([setor, centroCusto]) => [setor, String(centroCusto).trim()]);
+function aplicarCentrosCustoPorSetor(){
+    // Mantém o CC individual e transforma os valores existentes em opções do setor.
+    const mapa=obterCentrosCustoPorSetor();
+    controleMaquinasPositivo.forEach(m=>{const setor=normalizarSetorCentroCusto(m.setor),cc=String(m.centroCusto||'').trim().toLocaleUpperCase('pt-BR');if(setor&&cc)mapa[setor]=[...new Set([...(mapa[setor]||[]),cc])];});
+    salvarCentrosCustoPorSetor(mapa);
 }
-function importarCentrosCustoDaPlanilha(workbook) {
-    const normalizar = valor => String(valor || '').normalize('NFD')
-        .replace(/[\u0300-\u036f]/g,'').trim().toLocaleUpperCase('pt-BR');
-    const nomeAba = workbook.SheetNames.find(nome =>
-        ['CENTRO DE CUSTO POR SETOR','CENTROS DE CUSTO'].includes(normalizar(nome))
-    );
-    if (!nomeAba) return false;
-    const linhas = XLSX.utils.sheet_to_json(workbook.Sheets[nomeAba], {header:1, defval:'', raw:false});
-    if (!linhas.length) return false;
-    const cabecalhos = linhas[0].map(normalizar);
-    const idxSetor = cabecalhos.findIndex(v => v === 'SETOR' || v === 'DEPARTAMENTO');
-    const idxCentro = cabecalhos.findIndex(v => v.includes('CENTRO') && v.includes('CUSTO'));
-    if (idxSetor < 0 || idxCentro < 0) return false;
-    const mapa = {};
-    linhas.slice(1).forEach(linha => {
-        const setor = normalizar(linha[idxSetor]);
-        const centro = String(linha[idxCentro] || '').trim().toLocaleUpperCase('pt-BR');
-        if (setor && centro) mapa[setor] = centro;
-    });
-    localStorage.setItem(CENTRO_CUSTO_SETOR_KEY, JSON.stringify(mapa));
-    aplicarCentrosCustoPorSetor();
-    salvarControleMaquinasPositivo();
-    return true;
+function obterLinhasCentrosCustoParaPlanilha(){
+    const mapa=obterCentrosCustoPorSetor();
+    return Object.entries(mapa).flatMap(([setor,lista])=>(Array.isArray(lista)?lista:[lista]).filter(Boolean).map(cc=>[setor,String(cc).trim()])).sort((a,b)=>a[0].localeCompare(b[0],'pt-BR')||a[1].localeCompare(b[1],'pt-BR'));
+}
+function importarCentrosCustoDaPlanilha(workbook){
+    const normalizar=v=>String(v||'').normalize('NFD').replace(/[\\u0300-\\u036f]/g,'').trim().toLocaleUpperCase('pt-BR');
+    const nomeAba=workbook.SheetNames.find(n=>['CENTRO DE CUSTO POR SETOR','CENTROS DE CUSTO'].includes(normalizar(n)));
+    if(!nomeAba)return false;
+    const linhas=XLSX.utils.sheet_to_json(workbook.Sheets[nomeAba],{header:1,defval:'',raw:false});if(!linhas.length)return false;
+    const cab=linhas[0].map(normalizar),iS=cab.findIndex(v=>v==='SETOR'||v==='DEPARTAMENTO'),iC=cab.findIndex(v=>v.includes('CENTRO')&&v.includes('CUSTO'));
+    if(iS<0||iC<0)return false;
+    const mapa=obterCentrosCustoPorSetor();
+    linhas.slice(1).forEach(l=>{const setor=normalizar(l[iS]),cc=String(l[iC]||'').trim().toLocaleUpperCase('pt-BR');if(setor&&cc)mapa[setor]=[...new Set([...(mapa[setor]||[]),cc])];});
+    salvarCentrosCustoPorSetor(mapa);aplicarCentrosCustoPorSetor();salvarControleMaquinasPositivo();return true;
 }
 function sincronizarMaquinasPositivoDoHistorico() {
     // O relatório é a fonte dos dados cadastrais; cada linha concluída é sincronizada.
@@ -7187,9 +7178,17 @@ function renderizarListaControlePositivo() {
         head.innerHTML='<tr><th>Modelo</th><th>SN da máquina</th><th>Placa Voke</th><th>SN Voke</th><th>Colaborador</th><th>Setor</th><th>Centro de custo</th><th>Ações</th></tr>';
         body.innerHTML=listaPagina.map(m=>{
             const indiceReal=controleMaquinasPositivo.indexOf(m);
-            return '<tr><td><b>'+escaparControlePositivo(m.modelo || m.maquinaPositivo || '-')+'</b></td><td>'+escaparControlePositivo(m.serialMaquina||'-')+'</td><td>'+escaparControlePositivo(m.placaVoke||'-')+'</td><td>'+escaparControlePositivo(m.serialVoke||'-')+'</td><td>'+escaparControlePositivo(m.usuarioAtual||'-')+'</td><td>'+escaparControlePositivo(m.setor||'-')+'</td><td>'+escaparControlePositivo(m.centroCusto||'-')+'</td><td><button type="button" class="ms-btn btn-secondary" style="padding:6px 10px;font-size:12px;" data-editar-indice="'+indiceReal+'"><span class="material-symbols-rounded">edit</span> Editar</button> <button type="button" class="ms-btn btn-danger" style="padding:6px 10px;font-size:12px;margin-left:4px;" data-excluir-maquina="1" data-excluir-indice="'+indiceReal+'">Excluir</button></td></tr>';
+            return '<tr><td><b>'+escaparControlePositivo(m.modelo || m.maquinaPositivo || '-')+'</b></td><td>'+escaparControlePositivo(m.serialMaquina||'-')+'</td><td>'+escaparControlePositivo(m.placaVoke||'-')+'</td><td>'+escaparControlePositivo(m.serialVoke||'-')+'</td><td>'+escaparControlePositivo(m.usuarioAtual||'-')+'</td><td>'+escaparControlePositivo(m.setor||'-')+'</td><td>'+'<select data-cc-indice="'+indiceReal+'" aria-label="Centro de custo" style="max-width:190px;min-height:34px;border:1px solid var(--border-color);border-radius:7px;padding:5px;background:var(--card-bg);color:var(--text-primary);"><option value="">Selecionar CC...</option>'+obterOpcoesCentroCusto(m.setor).map(cc=>'<option value="'+escaparControlePositivo(cc)+'" '+(String(m.centroCusto||'').toUpperCase()===String(cc).toUpperCase()?'selected':'')+'>'+escaparControlePositivo(cc)+'</option>').join('')+'<option value="__NOVO_CC__">+ Cadastrar novo CC</option></select>'+'</td><td><button type="button" class="ms-btn btn-secondary" style="padding:6px 10px;font-size:12px;" data-editar-indice="'+indiceReal+'"><span class="material-symbols-rounded">edit</span> Editar</button> <button type="button" class="ms-btn btn-danger" style="padding:6px 10px;font-size:12px;margin-left:4px;" data-excluir-maquina="1" data-excluir-indice="'+indiceReal+'">Excluir</button></td></tr>';
         }).join('');
         linhas=lista;
+        body.querySelectorAll('[data-cc-indice]').forEach(sel=>sel.addEventListener('change',()=>{
+            const registro=controleMaquinasPositivo[Number(sel.getAttribute('data-cc-indice'))];if(!registro)return;
+            let cc=sel.value;
+            if(cc==='__NOVO_CC__'){cc=window.prompt('Novo centro de custo para '+(registro.setor||'este setor')+':','');if(cc===null){renderizarListaControlePositivo();return;}cc=String(cc).trim().toLocaleUpperCase('pt-BR');if(!cc){renderizarListaControlePositivo();return;}cadastrarOpcaoCentroCusto(registro.setor,cc);}
+            registro.centroCusto=cc;salvarControleMaquinasPositivo();
+            autoSaveReport().then(()=>showToast('CC atualizado somente para esta máquina.','success')).catch(()=>showToast('CC salvo localmente; não foi possível atualizar o relatório.','warning'));
+            renderizarListaControlePositivo();
+        }));
         body.querySelectorAll('[data-editar-indice]').forEach(btn=>btn.addEventListener('click',()=>{
             const maquinaSelecionada=controleMaquinasPositivo[Number(btn.getAttribute('data-editar-indice'))];
             if(maquinaSelecionada) editarMaquinaControlePositivo(maquinaSelecionada);
@@ -7261,23 +7260,9 @@ function editarMaquinaControlePositivo(idOuRegistro) {
         maquina.maquinaPositivo=ehPositivo?serialMaquina:'';
         maquina.usuarioAtual=colaborador;
         maquina.setor=setor;
-        // Centro de custo é uma configuração persistente do setor, não apenas da máquina.
-        // Salvar no mapa garante que atualizações/recarregamentos não removam o valor.
-        const setorEditadoNormalizado = normalizarSetorCentroCusto(setor);
-        if (setorEditadoNormalizado) {
-            const mapaCentrosCusto = obterCentrosCustoPorSetor();
-            if (centroCusto) mapaCentrosCusto[setorEditadoNormalizado] = centroCusto;
-            else delete mapaCentrosCusto[setorEditadoNormalizado];
-            localStorage.setItem(CENTRO_CUSTO_SETOR_KEY, JSON.stringify(mapaCentrosCusto));
-            controleMaquinasPositivo.forEach(registro => {
-                if (registro.status === 'EM_USO' &&
-                    normalizarSetorCentroCusto(registro.setor) === setorEditadoNormalizado) {
-                    registro.centroCusto = centroCusto;
-                }
-            });
-        } else {
-            maquina.centroCusto = centroCusto;
-        }
+        // Centro de custo é individual; o setor apenas oferece opções compartilhadas.
+        maquina.centroCusto=centroCusto;
+        if(setor&&centroCusto)cadastrarOpcaoCentroCusto(setor,centroCusto);
         maquina.historico=maquina.historico||[];
         maquina.historico.push({tipo:'EDICAO_CADASTRO',usuario:colaborador,setor,dataHora:new Date().toISOString().slice(0,10),observacao:'Cadastro do equipamento editado manualmente.'});
         salvarControleMaquinasPositivo();
@@ -7288,7 +7273,7 @@ function editarMaquinaControlePositivo(idOuRegistro) {
         autoSaveReport().then(relatorioSalvo => {
             showToast(
                 relatorioSalvo
-                    ? 'Centro de custo atualizado para o setor e gravado no Relatório Sustentação.'
+                    ? 'Centro de custo atualizado para esta máquina e gravado no Relatório Sustentação.'
                     : 'Centro de custo salvo neste navegador. Sincronize o Relatório Sustentação para gravar a nova aba.',
                 relatorioSalvo ? 'success' : 'warning'
             );
