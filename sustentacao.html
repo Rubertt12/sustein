@@ -1060,6 +1060,25 @@
                     </div>
                 </div>
 
+                <div class="settings-group-item data-management-card data-management-card-wide" id="bulk-inventory-import-card">
+                    <div>
+                        <div class="data-card-heading"><span class="material-symbols-rounded">playlist_add_check</span><div class="settings-item-title">Importar Inventário em Massa</div></div>
+                        <p class="text-secondary" style="font-size:14px;">Importe usuários, Placa Voke, Serial Voke, Positivo e Setor por Excel ou TXT. O setor pode ficar vazio.</p>
+                        <p class="text-secondary" style="font-size:12px;">A importação acrescenta registros à base atual, sem apagar a planilha existente. Placa, serial ou Positivo já cadastrados serão ignorados.</p>
+                        <div class="config-actions data-actions" style="align-items:center;">
+                            <input type="file" id="uploadInventarioMassa" accept=".xlsx,.xls,.txt,.csv" style="display:none;" onchange="prepararImportacaoInventario(event)">
+                            <button type="button" class="ms-btn" onclick="document.getElementById('uploadInventarioMassa').click()"><span class="material-symbols-rounded">upload_file</span> Selecionar Excel ou TXT</button>
+                            <button type="button" class="ms-btn ms-btn-secondary" onclick="baixarModeloImportacaoInventario()"><span class="material-symbols-rounded">download</span> Baixar modelo</button>
+                            <button type="button" class="ms-btn ms-btn-secondary" onclick="limparImportacaoInventario()"><span class="material-symbols-rounded">clear</span> Limpar</button>
+                        </div>
+                        <div id="mensagem-import-inventario" class="info data-status" style="margin-top:12px;">Aguardando arquivo.</div>
+                        <div id="preview-import-inventario" style="display:none;margin-top:14px;"></div>
+                    </div>
+                    <div class="config-actions data-actions" style="justify-content:flex-end;">
+                        <button type="button" id="confirmarImportacaoInventarioBtn" class="ms-btn ms-btn-success" onclick="confirmarImportacaoInventario()" disabled><span class="material-symbols-rounded">check_circle</span> Confirmar importação</button>
+                    </div>
+                </div>
+
                 <div class="settings-group-item data-management-card data-management-card-wide">
                     <div>
                         <div class="data-card-heading"><span class="material-symbols-rounded">backup</span><div class="settings-item-title">Backup e Restauração</div></div>
@@ -6272,6 +6291,195 @@ window.addEventListener('DOMContentLoaded', () => {
     }
   });
 });
+</script>
+
+
+<script>
+/* Importação segura de inventário: prévia, validação e deduplicação antes de gravar. */
+let importacaoInventarioPendente = [];
+
+function normalizarCabecalhoImportacao(valor) {
+    return String(valor || '').normalize('NFD').replace(/[\\u0300-\\u036f]/g, '').toUpperCase().replace(/[^A-Z0-9]/g, '');
+}
+function normalizarIdentificadorImportacao(valor) {
+    return String(valor ?? '').trim().toUpperCase().replace(/\\s+/g, '');
+}
+function escaparHtmlImportacao(valor) {
+    return String(valor ?? '').replace(/[&<>"']/g, caractere => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[caractere]));
+}
+function localizarColunaImportacao(chaves, sinonimos) {
+    const normalizadas = chaves.map(chave => ({original:chave, normalizada:normalizarCabecalhoImportacao(chave)}));
+    for (const sinonimo of sinonimos) {
+        const alvo = normalizarCabecalhoImportacao(sinonimo);
+        const exata = normalizadas.find(item => item.normalizada === alvo);
+        if (exata) return exata.original;
+    }
+    for (const sinonimo of sinonimos) {
+        const alvo = normalizarCabecalhoImportacao(sinonimo);
+        const parcial = normalizadas.find(item => item.normalizada.includes(alvo));
+        if (parcial) return parcial.original;
+    }
+    return null;
+}
+function montarRegistroImportacaoInventario(linha, colunas, chavesBase) {
+    const registro = {};
+    const usuario = colunas.usuario ? String(linha[colunas.usuario] ?? '').trim() : '';
+    const placa = colunas.placa ? String(linha[colunas.placa] ?? '').trim() : '';
+    const serial = colunas.serial ? String(linha[colunas.serial] ?? '').trim() : '';
+    const positivo = colunas.positivo ? String(linha[colunas.positivo] ?? '').trim() : '';
+    const setor = colunas.setor ? String(linha[colunas.setor] ?? '').trim() : '';
+    registro[chavesBase.usuario] = usuario;
+    registro[chavesBase.placa] = placa;
+    registro[chavesBase.serial] = serial;
+    registro[chavesBase.positivo] = positivo;
+    registro[chavesBase.setor] = setor;
+    return registro;
+}
+async function prepararImportacaoInventario(event) {
+    const arquivo = event.target.files && event.target.files[0];
+    if (!arquivo) return;
+    const mensagem = document.getElementById('mensagem-import-inventario');
+    const preview = document.getElementById('preview-import-inventario');
+    const confirmar = document.getElementById('confirmarImportacaoInventarioBtn');
+    confirmar.disabled = true;
+    importacaoInventarioPendente = [];
+    mensagem.textContent = 'Lendo arquivo e verificando os registros...';
+    mensagem.className = 'info data-status';
+    preview.style.display = 'none';
+    try {
+        let workbook;
+        if (/\\.txt$/i.test(arquivo.name) || /\\.csv$/i.test(arquivo.name)) {
+            workbook = XLSX.read(await arquivo.text(), {type:'string'});
+        } else {
+            workbook = XLSX.read(await arquivo.arrayBuffer(), {type:'array'});
+        }
+        const primeiraAba = workbook.Sheets[workbook.SheetNames[0]];
+        const linhas = XLSX.utils.sheet_to_json(primeiraAba, {defval:'', raw:false});
+        if (!linhas.length) throw new Error('O arquivo está vazio ou não possui linhas de dados.');
+        const chaves = Object.keys(linhas[0] || {});
+        const colunas = {
+            usuario: localizarColunaImportacao(chaves, ['USUARIO','NOME DO USUARIO','NOME']),
+            placa: localizarColunaImportacao(chaves, ['PLACA VOKE','PLACA']),
+            serial: localizarColunaImportacao(chaves, ['SERIAL VOKE','SERIAL']),
+            positivo: localizarColunaImportacao(chaves, ['POSITIVO','NOME POSITIVO','PLACA POSITIVO','EQUIPAMENTO POSITIVO']),
+            setor: localizarColunaImportacao(chaves, ['SETOR','DEPARTAMENTO'])
+        };
+        if (!colunas.placa && !colunas.serial && !colunas.positivo) {
+            throw new Error('Não encontrei as colunas PLACA VOKE, SERIAL VOKE ou POSITIVO. Confira os cabeçalhos do arquivo.');
+        }
+        const ativosAtuais = await db.ativos.toArray();
+        const chaveExistente = (sinonimos, fallback) => {
+            const existentes = ativosAtuais.flatMap(item => Object.keys(item || {}));
+            return localizarColunaImportacao(existentes, sinonimos) || fallback;
+        };
+        const chavesBase = {
+            usuario: vokeKeys.usuario || 'Usuario',
+            placa: vokeKeys.placa || 'PLACA VOKE',
+            serial: vokeKeys.serial || 'SERIAL VOKE',
+            positivo: chaveExistente(['POSITIVO','NOME POSITIVO','PLACA POSITIVO'], 'Positivo'),
+            setor: chaveExistente(['SETOR','DEPARTAMENTO'], 'Setor')
+        };
+        const conjuntos = {
+            placa: new Set(ativosAtuais.map(item => normalizarIdentificadorImportacao(item[chavesBase.placa])).filter(Boolean)),
+            serial: new Set(ativosAtuais.map(item => normalizarIdentificadorImportacao(item[chavesBase.serial])).filter(Boolean)),
+            positivo: new Set(ativosAtuais.map(item => normalizarIdentificadorImportacao(item[chavesBase.positivo])).filter(Boolean))
+        };
+        const novos = [];
+        let duplicados = 0;
+        let invalidos = 0;
+        for (const linha of linhas) {
+            const registro = montarRegistroImportacaoInventario(linha, colunas, chavesBase);
+            const placa = normalizarIdentificadorImportacao(registro[chavesBase.placa]);
+            const serial = normalizarIdentificadorImportacao(registro[chavesBase.serial]);
+            const positivo = normalizarIdentificadorImportacao(registro[chavesBase.positivo]);
+            if (!placa && !serial && !positivo) { invalidos++; continue; }
+            const repetido = (placa && conjuntos.placa.has(placa)) ||
+                (serial && conjuntos.serial.has(serial)) ||
+                (positivo && conjuntos.positivo.has(positivo));
+            if (repetido) { duplicados++; continue; }
+            novos.push(registro);
+            if (placa) conjuntos.placa.add(placa);
+            if (serial) conjuntos.serial.add(serial);
+            if (positivo) conjuntos.positivo.add(positivo);
+        }
+        importacaoInventarioPendente = novos;
+        const total = linhas.length;
+        mensagem.textContent = arquivo.name + ' — ' + total + ' linha(s) analisada(s): ' + novos.length + ' nova(s), ' + duplicados + ' duplicada(s), ' + invalidos + ' sem identificador.';
+        mensagem.className = 'sucesso data-status';
+        const amostra = novos.slice(0, 8);
+        preview.innerHTML = '<div style="display:flex;gap:12px;flex-wrap:wrap;margin-bottom:10px;font-size:13px;"><strong style="color:var(--success,#16a34a);">Novos: '+novos.length+'</strong><strong style="color:var(--warning,#d97706);">Duplicados: '+duplicados+'</strong><strong style="color:var(--danger,#dc2626);">Sem identificador: '+invalidos+'</strong></div>' +
+            (amostra.length ? '<div style="overflow-x:auto;"><table style="width:100%;border-collapse:collapse;font-size:12px;"><thead><tr><th style="text-align:left;padding:8px;">Usuário</th><th style="text-align:left;padding:8px;">Placa Voke</th><th style="text-align:left;padding:8px;">Serial Voke</th><th style="text-align:left;padding:8px;">Positivo</th><th style="text-align:left;padding:8px;">Setor</th></tr></thead><tbody>' +
+            amostra.map(item => '<tr>'+[chavesBase.usuario,chavesBase.placa,chavesBase.serial,chavesBase.positivo,chavesBase.setor].map(key => '<td style="padding:8px;border-top:1px solid var(--border-color,rgba(128,128,128,.2));">'+escaparHtmlImportacao(item[key])+'</td>').join('')+'</tr>').join('') +
+            '</tbody></table></div><p class="text-secondary" style="font-size:12px;">Prévia dos primeiros '+amostra.length+' registros novos. A confirmação gravará todos os '+novos.length+'.</p>' : '<p class="text-secondary">Nenhum registro novo para importar.</p>');
+        preview.style.display = 'block';
+        confirmar.disabled = novos.length === 0;
+    } catch (erro) {
+        console.error('Erro na importação em massa:', erro);
+        mensagem.textContent = erro.message || 'Não foi possível processar o arquivo.';
+        mensagem.className = 'error data-status';
+        preview.style.display = 'none';
+        confirmar.disabled = true;
+    }
+}
+async function confirmarImportacaoInventario() {
+    const confirmar = document.getElementById('confirmarImportacaoInventarioBtn');
+    const mensagem = document.getElementById('mensagem-import-inventario');
+    if (!importacaoInventarioPendente.length) return;
+    confirmar.disabled = true;
+    confirmar.textContent = 'Gravando...';
+    try {
+        /* Revalida contra a base no momento da gravação para evitar duplicidade por prévias antigas. */
+        const atuais = await db.ativos.toArray();
+        const chaves = Object.keys(importacaoInventarioPendente[0] || {});
+        const placaKey = localizarColunaImportacao(chaves, ['PLACA VOKE','PLACA']) || vokeKeys.placa;
+        const serialKey = localizarColunaImportacao(chaves, ['SERIAL VOKE','SERIAL']) || vokeKeys.serial;
+        const positivoKey = localizarColunaImportacao(chaves, ['POSITIVO','NOME POSITIVO','PLACA POSITIVO']) || 'Positivo';
+        const placas = new Set(atuais.map(item=>normalizarIdentificadorImportacao(item[vokeKeys.placa])).filter(Boolean));
+        const seriais = new Set(atuais.map(item=>normalizarIdentificadorImportacao(item[vokeKeys.serial])).filter(Boolean));
+        const positivos = new Set(atuais.map(item=>normalizarIdentificadorImportacao(item[positivoKey])).filter(Boolean));
+        const finais = importacaoInventarioPendente.filter(item => {
+            const p=normalizarIdentificadorImportacao(item[placaKey]);
+            const s=normalizarIdentificadorImportacao(item[serialKey]);
+            const pos=normalizarIdentificadorImportacao(item[positivoKey]);
+            if ((p && placas.has(p)) || (s && seriais.has(s)) || (pos && positivos.has(pos))) return false;
+            if(p) placas.add(p); if(s) seriais.add(s); if(pos) positivos.add(pos);
+            return true;
+        });
+        if (finais.length) await db.ativos.bulkAdd(finais);
+        mensagem.textContent = 'Importação concluída: ' + finais.length + ' registro(s) adicionado(s). ' + (importacaoInventarioPendente.length-finais.length) + ' duplicado(s) foram ignorados na validação final.';
+        mensagem.className = 'sucesso data-status';
+        importacaoInventarioPendente = [];
+        document.getElementById('preview-import-inventario').style.display = 'none';
+        document.getElementById('uploadInventarioMassa').value = '';
+        if (typeof showToast === 'function') showToast(finais.length + ' ativo(s) importado(s) com sucesso!', 'success');
+    } catch (erro) {
+        console.error('Falha ao gravar inventário importado:', erro);
+        mensagem.textContent = 'Falha ao gravar os registros: ' + (erro.message || 'erro inesperado');
+        mensagem.className = 'error data-status';
+        confirmar.disabled = false;
+    } finally {
+        confirmar.innerHTML = '<span class="material-symbols-rounded">check_circle</span> Confirmar importação';
+        confirmar.disabled = importacaoInventarioPendente.length === 0;
+    }
+}
+function limparImportacaoInventario() {
+    importacaoInventarioPendente = [];
+    const input = document.getElementById('uploadInventarioMassa');
+    if (input) input.value = '';
+    const preview = document.getElementById('preview-import-inventario');
+    if (preview) { preview.innerHTML = ''; preview.style.display = 'none'; }
+    const mensagem = document.getElementById('mensagem-import-inventario');
+    if (mensagem) { mensagem.textContent = 'Aguardando arquivo.'; mensagem.className = 'info data-status'; }
+    const confirmar = document.getElementById('confirmarImportacaoInventarioBtn');
+    if (confirmar) confirmar.disabled = true;
+}
+function baixarModeloImportacaoInventario() {
+    const dados = [['USUARIO','PLACA VOKE','SERIAL VOKE','POSITIVO','SETOR'],['João Silva','VK12345','SN123456','POSITIVO-001','TI']];
+    const ws = XLSX.utils.aoa_to_sheet(dados);
+    const wb = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(wb, ws, 'Inventario');
+    XLSX.writeFile(wb, 'modelo-importacao-inventario.xlsx');
+}
 </script>
 
 </body>
