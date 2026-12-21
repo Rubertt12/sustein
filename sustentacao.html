@@ -7316,7 +7316,17 @@ function renderizarListaControlePositivo() {
         body.innerHTML=linhas.map(h=>'<tr><td>'+escaparControlePositivo(h.maquina)+'</td><td>'+escaparControlePositivo(h.tipo)+'</td><td>'+escaparControlePositivo(h.usuario||'-')+'</td><td>'+escaparControlePositivo(h.setor||'-')+'</td><td>'+escaparControlePositivo(h.dataHora||'-')+'</td><td>'+escaparControlePositivo(h.observacao||h.motivo||'-')+'</td></tr>').join('');
     } else {
         const status=abaControlePositivoAtual==='uso'?'EM_USO':'ESTOQUE_TI';
-        const lista=controleMaquinasPositivo.filter(m=>m.status===status && !maquinaEstaExcluidaRelatorio(m) && (!termoBusca || [m.modelo,m.maquinaPositivo,m.serialMaquina,m.placaVoke,m.serialVoke,m.usuarioAtual,m.setor,m.centroCusto].some(v=>String(v||'').toLocaleUpperCase('pt-BR').includes(termoBusca))));
+        const normalizarBuscaMaquina = valor => String(valor || '').normalize('NFD').replace(/[\\u0300-\\u036f]/g,'').toLocaleUpperCase('pt-BR').replace(/[^A-Z0-9]/g,'');
+        const termoNormalizado = normalizarBuscaMaquina(termoBusca);
+        const correspondeBuscaMaquina = m => {
+            if (!termoBusca) return true;
+            const campos = [m.modelo,m.maquinaPositivo,m.serialMaquina,m.placaVoke,m.serialVoke,m.usuarioAtual,m.setor,m.centroCusto];
+            if (campos.some(v => normalizarBuscaMaquina(v).includes(termoNormalizado))) return true;
+            // "TI" também localiza o setor escrito por extenso como Tecnologia da Informação.
+            const setorNormalizado = normalizarBuscaMaquina(m.setor);
+            return termoNormalizado === 'TI' && /TECNOLOGIA.*INFORMACAO/.test(setorNormalizado);
+        };
+        const lista=controleMaquinasPositivo.filter(m=>m.status===status && !maquinaEstaExcluidaRelatorio(m) && correspondeBuscaMaquina(m));
         const chavePagina = abaControlePositivoAtual === 'estoque' ? 'estoque' : 'uso';
         const totalPaginas = Math.max(1, Math.ceil(lista.length / PAGINACAO_MAQUINAS_POR_PAGINA));
         paginasControlePositivo[chavePagina] = Math.min(Math.max(1, paginasControlePositivo[chavePagina] || 1), totalPaginas);
