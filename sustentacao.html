@@ -7176,7 +7176,22 @@ function editarMaquinaControlePositivo(id) {
         maquina.maquinaPositivo=ehPositivo?serialMaquina:'';
         maquina.usuarioAtual=colaborador;
         maquina.setor=setor;
-        maquina.centroCusto=centroCusto;
+        // Centro de custo é definido por setor: replica somente para máquinas
+        // em uso vinculadas ao mesmo setor da pessoa que está sendo editada.
+        const normalizarSetorCentroCusto = valor => String(valor || '')
+            .normalize('NFD').replace(/[\\u0300-\\u036f]/g,'')
+            .trim().replace(/\\s+/g,' ').toLocaleUpperCase('pt-BR');
+        const setorEditadoNormalizado = normalizarSetorCentroCusto(setor);
+        if (setorEditadoNormalizado && centroCusto) {
+            controleMaquinasPositivo.forEach(registro => {
+                if (registro.status === 'EM_USO' &&
+                    normalizarSetorCentroCusto(registro.setor) === setorEditadoNormalizado) {
+                    registro.centroCusto = centroCusto;
+                }
+            });
+        } else {
+            maquina.centroCusto=centroCusto;
+        }
         maquina.historico=maquina.historico||[];
         maquina.historico.push({tipo:'EDICAO_CADASTRO',usuario:colaborador,setor,dataHora:new Date().toISOString().slice(0,10),observacao:'Cadastro do equipamento editado manualmente.'});
         salvarControleMaquinasPositivo();
