@@ -1223,6 +1223,13 @@
             </select>
         </div>
 
+        <div class="grid-inputs">
+            <div class="input-group">
+                <label for="editDataHora">Data e hora</label>
+                <input type="datetime-local" id="editDataHora">
+            </div>
+        </div>
+
         <div class="modal-buttons" style="margin-top:15px;">
             <button onclick="salvarEdicao()" class="ms-btn ms-btn-success">Salvar Alterações</button>
             <button onclick="fecharModalEdicao()" class="ms-btn ms-btn-secondary">Cancelar</button>
@@ -4536,6 +4543,22 @@
 
     let idEdicaoAtivoImportado = null;
 
+    function dataHoraParaInputEdicao(valor) {
+        const data = parseDataHora(valor);
+        if (!data || isNaN(data.getTime())) return '';
+        const pad = n => String(n).padStart(2, '0');
+        return `${data.getFullYear()}-${pad(data.getMonth()+1)}-${pad(data.getDate())}T${pad(data.getHours())}:${pad(data.getMinutes())}`;
+    }
+
+    function dataHoraDoInputEdicao() {
+        const valor = document.getElementById('editDataHora').value;
+        if (!valor) return '';
+        const data = new Date(valor);
+        if (isNaN(data.getTime())) return '';
+        const pad = n => String(n).padStart(2, '0');
+        return `${pad(data.getDate())}/${pad(data.getMonth()+1)}/${data.getFullYear()}, ${pad(data.getHours())}:${pad(data.getMinutes())}:00`;
+    }
+
     async function editarAtivoImportado(id) {
         const item = await db.ativosImportados.get(id);
         if (!item) return showToast('Ativo importado não encontrado.', 'error');
@@ -4546,6 +4569,8 @@
         document.getElementById("editSerial").value = item[localizarColunaImportacao(keys,['SERIAL VOKE','SERIAL']) || vokeKeys.serial] || '';
         document.getElementById("editMaquina").value = item[localizarColunaImportacao(keys,['POSITIVO','NOME POSITIVO','PLACA POSITIVO']) || 'Positivo'] || '';
         document.getElementById("editSetor").value = item[localizarColunaImportacao(keys,['SETOR','DEPARTAMENTO']) || 'Setor'] || '';
+        const chaveData = localizarColunaImportacao(keys,['DATA/HORA','DATA HORA','DATA','DATA DA TROCA']);
+        document.getElementById("editDataHora").value = dataHoraParaInputEdicao(chaveData ? item[chaveData] : '');
         document.getElementById("modalEdicao").style.display = "flex";
     }
 
@@ -4558,6 +4583,7 @@
         document.getElementById("editSerial").value = troca.serialVoke;
         document.getElementById("editMaquina").value = troca.maquinaPositivo;
         document.getElementById("editSetor").value = troca.setor;
+        document.getElementById("editDataHora").value = dataHoraParaInputEdicao(troca.dataHora);
         document.getElementById("modalEdicao").style.display = "flex";
     }
 
@@ -4578,7 +4604,7 @@
                 maquinaPositivo: item[localizarColunaImportacao(keys,['POSITIVO','NOME POSITIVO','PLACA POSITIVO']) || 'Positivo'],
                 setor: item[localizarColunaImportacao(keys,['SETOR','DEPARTAMENTO']) || 'Setor'],
                 status: 'IMPORTADO',
-                dataHora: '',
+                dataHora: dataHoraDoInputEdicao(),
                 importadoNovo: true
             };
             await db.transaction('rw', db.ativosImportados, async () => {
@@ -4602,7 +4628,7 @@
             maquinaPositivo: document.getElementById("editMaquina").value.toUpperCase(),
             setor: document.getElementById("editSetor").value.toUpperCase(),
             status: "TROCA EFETUADA",
-            dataHora: trocasRealizadas[indexEdicaoAtual].dataHora // Mantém a data/hora original
+            dataHora: dataHoraDoInputEdicao()
         };
         salvarTudo();
         atualizarVisualizacaoRelatorio();
