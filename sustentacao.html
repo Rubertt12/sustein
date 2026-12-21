@@ -7082,7 +7082,7 @@ function editarMaquinaControlePositivo(id) {
         const colaborador=ler('editMaquinaColaborador').toUpperCase();
         const setor=ler('editMaquinaSetor').toUpperCase();
         if(!modelo){showToast('Informe o modelo ou a marca.','warning');return;}
-        const ehPositivo=cleanTextoMaquina(modelo).includes('POSITIVO');
+        const ehPositivo=String(modelo).normalize('NFD').replace(/[\\u0300-\\u036f]/g,'').toUpperCase().includes('POSITIVO');
         if(ehPositivo && !serialMaquina){showToast('Informe o SN da máquina Positivo.','warning');return;}
         if(!ehPositivo && !serialMaquina && !placaVoke && !serialVoke){showToast('Informe ao menos um identificador da máquina.','warning');return;}
         maquina.modelo=modelo.toUpperCase();
