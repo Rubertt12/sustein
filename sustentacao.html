@@ -4592,6 +4592,15 @@
             const item = await db.ativosImportados.get(idEdicaoAtivoImportado);
             if (!item) return showToast('Ativo importado não encontrado.', 'error');
             const keys = Object.keys(item);
+            const registroOriginal = {
+                usuario: item[localizarColunaImportacao(keys,['USUARIO','NOME','COLABORADOR']) || 'Usuário'] || '',
+                placaVoke: item[localizarColunaImportacao(keys,['PLACA VOKE','PLACA']) || 'Placa Voke'] || '',
+                serialVoke: item[localizarColunaImportacao(keys,['SERIAL VOKE','SERIAL']) || 'Serial Voke'] || '',
+                maquinaPositivo: item[localizarColunaImportacao(keys,['POSITIVO','NOME POSITIVO','PLACA POSITIVO']) || 'Positivo'] || '',
+                setor: item[localizarColunaImportacao(keys,['SETOR','DEPARTAMENTO']) || 'Setor'] || '',
+                status: 'IMPORTADO',
+                dataHora: ''
+            };
             item[localizarColunaImportacao(keys,['USUARIO','NOME','COLABORADOR']) || 'Usuário'] = document.getElementById("editUsuario").value.toUpperCase();
             item[localizarColunaImportacao(keys,['PLACA VOKE','PLACA']) || 'Placa Voke'] = document.getElementById("editPlaca").value.toUpperCase();
             item[localizarColunaImportacao(keys,['SERIAL VOKE','SERIAL']) || 'Serial Voke'] = document.getElementById("editSerial").value.toUpperCase();
@@ -4610,6 +4619,7 @@
             await db.transaction('rw', db.ativosImportados, async () => {
                 await db.ativosImportados.delete(idEdicaoAtivoImportado);
             });
+            registrarEdicaoLocalTroca(registroOriginal, registroConvertido);
             trocasRealizadas.push(registroConvertido);
             salvarTudo();
             inventarioImportadoRelatorioCache = await db.ativosImportados.toArray();
@@ -4618,24 +4628,30 @@
             await atualizarDashboard();
             document.getElementById("modalEdicao").style.display = "none";
             marcarComoDesincronizado();
-            showToast("Ativo atualizado. As ações normais foram liberadas.", "success");
+            await autoSaveReport();
+            showToast("Ativo atualizado e protegido contra sobrescrita pela planilha.", "success");
             return;
         }
-        trocasRealizadas[indexEdicaoAtual] = {
+        const registroOriginal = { ...trocasRealizadas[indexEdicaoAtual] };
+        const registroAtualizado = {
             usuario: document.getElementById("editUsuario").value.toUpperCase(),
             placaVoke: document.getElementById("editPlaca").value.toUpperCase(),
             serialVoke: document.getElementById("editSerial").value.toUpperCase(),
             maquinaPositivo: document.getElementById("editMaquina").value.toUpperCase(),
             setor: document.getElementById("editSetor").value.toUpperCase(),
             status: "TROCA EFETUADA",
-            dataHora: dataHoraDoInputEdicao()
+            dataHora: dataHoraDoInputEdicao(),
+            importadoNovo: !!registroOriginal.importadoNovo
         };
+        registrarEdicaoLocalTroca(registroOriginal, registroAtualizado);
+        trocasRealizadas[indexEdicaoAtual] = registroAtualizado;
         salvarTudo();
         atualizarVisualizacaoRelatorio();
         atualizarDashboard(); // Garante que o dashboard reflita a edição
         document.getElementById("modalEdicao").style.display = "none";
         marcarComoDesincronizado();
-        showToast("Registro de troca atualizado.", "success");
+        await autoSaveReport();
+        showToast("Registro atualizado e protegido contra sobrescrita pela planilha.", "success");
     }
 
     function editarTrocaMonitor(index) {
@@ -5045,6 +5061,69 @@
         });
     }
 
+    // Mantém edições feitas no sistema mesmo quando a planilha operacional
+    // ainda contém a versão anterior do registro.
+    const EDICOES_LOCAIS_TROCAS_KEY = 'susteinEdicoesLocaisTrocas_v1';
+
+    function obterEdicoesLocaisTrocas() {
+        try {
+            const dados = JSON.parse(localStorage.getItem(EDICOES_LOCAIS_TROCAS_KEY) || '[]');
+            return Array.isArray(dados) ? dados : [];
+        } catch (erro) {
+            console.warn('Não foi possível ler as edições locais de trocas:', erro);
+            return [];
+        }
+    }
+
+    function idsRegistroComputador(registro) {
+        return identificadoresDoAtivoImportacao({
+            'PLACA VOKE': registro?.placaVoke,
+            'SERIAL VOKE': registro?.serialVoke,
+            'POSITIVO': registro?.maquinaPositivo
+        });
+    }
+
+    function registrarEdicaoLocalTroca(original, atualizado) {
+        const edicoes = obterEdicoesLocaisTrocas();
+        const idsOriginal = idsRegistroComputador(original);
+        const idsAtualizado = idsRegistroComputador(atualizado);
+        const indice = edicoes.findIndex(edicao => {
+            const idsSalvos = [
+                ...idsRegistroComputador(edicao.original),
+                ...idsRegistroComputador(edicao.atualizado)
+            ];
+            return idsOriginal.some(id => idsSalvos.includes(id)) ||
+                idsAtualizado.some(id => idsSalvos.includes(id));
+        });
+        const novaEdicao = {
+            original: indice >= 0 ? edicoes[indice].original : { ...original },
+            atualizado: { ...atualizado },
+            atualizadoEm: new Date().toISOString()
+        };
+        if (indice >= 0) edicoes[indice] = novaEdicao;
+        else edicoes.push(novaEdicao);
+        localStorage.setItem(EDICOES_LOCAIS_TROCAS_KEY, JSON.stringify(edicoes));
+    }
+
+    function reaplicarEdicoesLocaisTrocas(registrosDaPlanilha) {
+        const registros = [...registrosDaPlanilha];
+        obterEdicoesLocaisTrocas().forEach(edicao => {
+            const idsOriginais = idsRegistroComputador(edicao.original);
+            const idsAtualizados = idsRegistroComputador(edicao.atualizado);
+            let indice = registros.findIndex(registro =>
+                idsRegistroComputador(registro).some(id => idsOriginais.includes(id))
+            );
+            if (indice < 0) {
+                indice = registros.findIndex(registro =>
+                    idsRegistroComputador(registro).some(id => idsAtualizados.includes(id))
+                );
+            }
+            if (indice >= 0) registros[indice] = { ...edicao.atualizado };
+            else registros.push({ ...edicao.atualizado });
+        });
+        return registros;
+    }
+
     async function processOperationalFileContent(fileHandle) {
         const msgElement = document.getElementById('mensagem-operacional');
         msgElement.innerHTML = '';
@@ -5214,7 +5293,7 @@
             }
 
             // Agora, atualiza as variáveis globais APENAS se a aba correspondente foi encontrada
-            if (abaTrocas) trocasRealizadas = tempTrocasRealizadas;
+            if (abaTrocas) trocasRealizadas = reaplicarEdicoesLocaisTrocas(tempTrocasRealizadas);
             // else: trocasRealizadas mantém o valor carregado do localStorage
 
             if (abaFila) filaAgendamento = tempFilaAgendamento;
