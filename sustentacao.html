@@ -7111,10 +7111,14 @@ function renderizarListaControlePositivo() {
         const listaPagina = lista.slice(inicio, inicio + PAGINACAO_MAQUINAS_POR_PAGINA);
         head.innerHTML='<tr><th>Modelo</th><th>SN da máquina</th><th>Placa Voke</th><th>SN Voke</th><th>Colaborador</th><th>Setor</th><th>Centro de custo</th><th>Ações</th></tr>';
         body.innerHTML=listaPagina.map(m=>{
-            return '<tr><td><b>'+escaparControlePositivo(m.modelo || m.maquinaPositivo || '-')+'</b></td><td>'+escaparControlePositivo(m.serialMaquina||'-')+'</td><td>'+escaparControlePositivo(m.placaVoke||'-')+'</td><td>'+escaparControlePositivo(m.serialVoke||'-')+'</td><td>'+escaparControlePositivo(m.usuarioAtual||'-')+'</td><td>'+escaparControlePositivo(m.setor||'-')+'</td><td>'+escaparControlePositivo(m.centroCusto||'-')+'</td><td><button type="button" class="ms-btn btn-secondary" style="padding:6px 10px;font-size:12px;" data-editar-maquina="'+escaparControlePositivo(m.id)+'"><span class="material-symbols-rounded">edit</span> Editar</button> <button type="button" class="ms-btn btn-danger" style="padding:6px 10px;font-size:12px;margin-left:4px;" data-excluir-maquina="'+escaparControlePositivo(m.id)+'">Excluir</button></td></tr>';
+            const indiceReal=controleMaquinasPositivo.indexOf(m);
+            return '<tr><td><b>'+escaparControlePositivo(m.modelo || m.maquinaPositivo || '-')+'</b></td><td>'+escaparControlePositivo(m.serialMaquina||'-')+'</td><td>'+escaparControlePositivo(m.placaVoke||'-')+'</td><td>'+escaparControlePositivo(m.serialVoke||'-')+'</td><td>'+escaparControlePositivo(m.usuarioAtual||'-')+'</td><td>'+escaparControlePositivo(m.setor||'-')+'</td><td>'+escaparControlePositivo(m.centroCusto||'-')+'</td><td><button type="button" class="ms-btn btn-secondary" style="padding:6px 10px;font-size:12px;" data-editar-indice="'+indiceReal+'"><span class="material-symbols-rounded">edit</span> Editar</button> <button type="button" class="ms-btn btn-danger" style="padding:6px 10px;font-size:12px;margin-left:4px;" data-excluir-maquina="'+escaparControlePositivo(m.id)+'">Excluir</button></td></tr>';
         }).join('');
         linhas=lista;
-        body.querySelectorAll('[data-editar-maquina]').forEach(btn=>btn.addEventListener('click',()=>editarMaquinaControlePositivo(btn.getAttribute('data-editar-maquina'))));
+        body.querySelectorAll('[data-editar-indice]').forEach(btn=>btn.addEventListener('click',()=>{
+            const maquinaSelecionada=controleMaquinasPositivo[Number(btn.getAttribute('data-editar-indice'))];
+            if(maquinaSelecionada) editarMaquinaControlePositivo(maquinaSelecionada);
+        }));
         body.querySelectorAll('[data-excluir-maquina]').forEach(btn=>btn.addEventListener('click',()=>excluirMaquinaDaListaControle(btn.getAttribute('data-excluir-maquina'))));
         const paginacao=document.getElementById('paginacaoControlePositivo');
         const info=document.getElementById('infoPaginacaoControlePositivo');
@@ -7132,8 +7136,11 @@ function renderizarListaControlePositivo() {
     if(abaControlePositivoAtual==='historico') document.getElementById('paginacaoControlePositivo').style.display='none';
     empty.style.display=linhas.length?'none':'flex';
 }
-function editarMaquinaControlePositivo(id) {
-    const maquina = controleMaquinasPositivo.find(m => String(m.id) === String(id));
+function editarMaquinaControlePositivo(idOuRegistro) {
+    // A edição recebe a referência exata da linha clicada; IDs antigos podem se repetir.
+    const maquina = idOuRegistro && typeof idOuRegistro === 'object'
+        ? idOuRegistro
+        : controleMaquinasPositivo.find(m => String(m.id) === String(idOuRegistro));
     if (!maquina) { showToast('Máquina não encontrada. Atualize a lista e tente novamente.','warning'); return; }
     document.getElementById('modalEditarMaquinaControle')?.remove();
     const modal = document.createElement('div');
