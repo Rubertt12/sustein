@@ -6917,7 +6917,41 @@ function inicializarControleMaquinasPositivo() {
     const hoje = new Date().toISOString().slice(0,10);
     ['devolucaoData','estoqueDataEntrega'].forEach(id => { const el=document.getElementById(id); if(el && !el.value) el.value=hoje; });
 }
+function sincronizarMaquinasPositivoDoHistorico() {
+    if (!Array.isArray(trocasRealizadas)) return;
+    const existentes = new Set(controleMaquinasPositivo.map(m => normalizarChaveMaquinaPositivo(m.maquinaPositivo)).filter(Boolean));
+    let adicionadas = 0;
+    // O histórico é carregado/atualizado pelo Sustain; cada equipamento Positivo entra uma única vez.
+    // Não altera o status nem o usuário de máquinas que já passaram por devolução/estoque/nova entrega.
+    trocasRealizadas.forEach(t => {
+        const nome = String(t.maquinaPositivo || '').trim();
+        const chave = normalizarChaveMaquinaPositivo(nome);
+        if (!chave || chave === 'S/N' || chave === 'SN' || existentes.has(chave)) return;
+        existentes.add(chave);
+        controleMaquinasPositivo.push({
+            id: 'POS-' + chave,
+            maquinaPositivo: nome,
+            usuarioAtual: String(t.usuario || ''),
+            setor: String(t.setor || ''),
+            placaVoke: String(t.placaVoke || ''),
+            serialVoke: String(t.serialVoke || ''),
+            status: 'EM_USO',
+            historico: [{
+                tipo: 'ENTREGA_INICIAL',
+                usuario: String(t.usuario || ''),
+                setor: String(t.setor || ''),
+                dataHora: String(t.dataHora || ''),
+                observacao: 'Sincronizado automaticamente do histórico de trocas do Sustain.'
+            }]
+        });
+        adicionadas++;
+    });
+    if (adicionadas) salvarControleMaquinasPositivo();
+    return adicionadas;
+}
+
 function atualizarControleMaquinasPositivo() {
+    sincronizarMaquinasPositivoDoHistorico();
     const emUso = controleMaquinasPositivo.filter(m => m.status === 'EM_USO');
     const estoque = controleMaquinasPositivo.filter(m => m.status === 'ESTOQUE_TI');
     const devolucoes = controleMaquinasPositivo.reduce((n,m) => n + (m.historico || []).filter(h => h.tipo === 'DEVOLUCAO').length,0);
