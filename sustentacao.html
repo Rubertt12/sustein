@@ -7573,6 +7573,7 @@ function toggleLifecycleSections(forceState) {
 document.addEventListener('DOMContentLoaded', () => {
     inicializarControleMaquinasPositivo();
     atualizarControleMaquinasPositivo();
+    try { toggleLifecycleSections(localStorage.getItem('susteinLifecycleSectionsCollapsed_v1') === '1'); } catch (e) { toggleLifecycleSections(false); }
 });
 </script>
 
@@ -7653,9 +7654,8 @@ document.addEventListener('DOMContentLoaded', () => {
 .lifecycle-collapse-copy strong{font-size:13px;color:var(--text-primary)}
 .lifecycle-collapse-copy small{font-size:11px;color:var(--text-secondary)}
 .lifecycle-collapse-toolbar button{display:inline-flex;align-items:center;justify-content:center;gap:7px;white-space:nowrap;flex:0 0 auto}
-.lifecycle-sections-content{display:grid;grid-template-rows:1fr;opacity:1;transition:grid-template-rows .24s ease,opacity .2s ease}
-.lifecycle-sections-content.is-collapsed{grid-template-rows:0fr;opacity:0;pointer-events:none}
-.lifecycle-sections-content>*{min-height:0;overflow:hidden}
+.lifecycle-sections-content{max-height:2600px;opacity:1;overflow:hidden;transition:max-height .28s ease,opacity .2s ease}
+.lifecycle-sections-content.is-collapsed{max-height:0;opacity:0;pointer-events:none}
 @media(max-width:560px){.lifecycle-collapse-toolbar{align-items:flex-start;flex-direction:column}.lifecycle-collapse-toolbar button{width:100%}}
 @media(prefers-reduced-motion:reduce){.lifecycle-sections-content{transition:none}}
 </style>
