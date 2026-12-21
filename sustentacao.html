@@ -491,6 +491,7 @@
 
     <!-- PAINEL DE DEVOLUÇÕES E ESTOQUE DE MÁQUINAS POSITIVO -->
     <div id="panel-devolucoes" class="ms-panel">
+        <div class="lifecycle-cards-grid">
         <div class="card lifecycle-card" style="margin-bottom:18px;">
             <div class="lifecycle-card-heading">
                 <div class="card-title"><span class="material-symbols-rounded">inventory_2</span> Ciclo de vida dos equipamentos</div>
@@ -558,6 +559,8 @@
             <div class="action-container"><button class="ms-btn btn-success" onclick="adicionarMaquinaManualEstoque()"><span class="material-symbols-rounded">add</span> Cadastrar no Estoque TI</button></div>
             </div>
         </div>
+        </div>
+
 
         <div class="card">
             <div class="card-title"><span class="material-symbols-rounded">devices</span> Máquinas em uso e Estoque TI</div>
@@ -7578,6 +7581,8 @@ function toggleLifecycleCard(sectionId, forceCollapsed) {
     if (!content || !button) return;
     const collapsed = typeof forceCollapsed === 'boolean' ? forceCollapsed : !content.classList.contains('is-collapsed');
     content.classList.toggle('is-collapsed', collapsed);
+    const card = content.closest('.lifecycle-card');
+    if (card) card.classList.toggle('is-card-collapsed', collapsed);
     button.setAttribute('aria-expanded', String(!collapsed));
     const icon = button.querySelector('[data-toggle-icon]');
     const label = button.querySelector('[data-toggle-label]');
@@ -7672,6 +7677,9 @@ document.addEventListener('DOMContentLoaded', () => {
 @media(prefers-reduced-motion:reduce){.machine-dialog-backdrop,.machine-dialog{animation:none}.machine-icon-btn,.machine-btn{transition:none}}
 
 <style id="lifecycle-sections-collapse">
+.lifecycle-cards-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 18px;align-items:start}
+.lifecycle-cards-grid .lifecycle-card{grid-column:1/-1;min-width:0}
+.lifecycle-cards-grid .lifecycle-card.is-card-collapsed{grid-column:span 1}
 .lifecycle-card-heading{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:12px}
 .lifecycle-card-heading .card-title{margin:0;min-width:0}
 .lifecycle-card-toggle{display:inline-flex;align-items:center;justify-content:center;gap:5px;flex:0 0 auto;white-space:nowrap;padding:7px 11px!important;font-size:12px}
@@ -7679,6 +7687,7 @@ document.addEventListener('DOMContentLoaded', () => {
 .lifecycle-card-content{max-height:900px;opacity:1;overflow:hidden;transition:max-height .26s ease,opacity .2s ease}
 .lifecycle-card-content.is-collapsed{max-height:0;opacity:0;pointer-events:none}
 .lifecycle-card{overflow:hidden}
+@media(max-width:680px){.lifecycle-cards-grid{grid-template-columns:1fr}.lifecycle-cards-grid .lifecycle-card.is-card-collapsed{grid-column:1/-1}}
 @media(max-width:560px){.lifecycle-card-heading{align-items:flex-start}.lifecycle-card-toggle{padding:6px 9px!important}}
 @media(prefers-reduced-motion:reduce){.lifecycle-card-content{transition:none}}
 </style>
