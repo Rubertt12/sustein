@@ -2110,7 +2110,8 @@
 
     async function atualizarDashboard() {
         // Atualiza os KPIs
-        document.getElementById('kpi-total-trocas').innerText = trocasRealizadas.length;
+        const registrosComputadoresDashboard = obterRegistrosComputadoresRelatorio();
+        document.getElementById('kpi-total-trocas').innerText = registrosComputadoresDashboard.length;
         document.getElementById('kpi-total-agendamentos').innerText = filaAgendamento.length + filaAgendamentoMonitores.length;
         const ativosImportadosDashboard = await db.ativosImportados.toArray();
         const setoresComImportacao = new Set(setoresCadastrados);
@@ -2127,7 +2128,7 @@
         // Aplica as configurações do dashboard
         // --- NEW: Progresso de Entrega (Projeto) ---
         const totalMachinesInBase = await db.ativos.count();
-        const deliveredMachines = trocasRealizadas.length;
+        const deliveredMachines = registrosComputadoresDashboard.length;
         const configuredTarget = Number(dashboardSettings.deliveryProjectTarget) || 0;
         const projectTarget = configuredTarget > 0 ? configuredTarget : totalMachinesInBase;
         const remainingMachines = Math.max(projectTarget - deliveredMachines, 0);
@@ -2163,7 +2164,7 @@
         document.getElementById('card-multiple-trades-card').style.display = dashboardSettings.showMultipleTradesCard ? 'block' : 'none';
 
         // --- NOVA LÓGICA PARA TROCAS MÚLTIPLAS ---
-        const userTradeCounts = trocasRealizadas.reduce((acc, troca) => {
+        const userTradeCounts = registrosComputadoresDashboard.reduce((acc, troca) => {
             const user = (troca.usuario || "").trim().toUpperCase();
             if (user) { // Ignora usuários vazios
                 acc[user] = (acc[user] || 0) + 1;
@@ -2203,7 +2204,7 @@
 
         // Calcula a contagem por setor
         const contagemSetores = {};
-        trocasRealizadas.forEach(troca => {
+        registrosComputadoresDashboard.forEach(troca => {
             const setor = troca.setor || "N/A";
             contagemSetores[setor] = (contagemSetores[setor] || 0) + 1;
         });
@@ -2274,11 +2275,11 @@
         activityFeedContainer.innerHTML = '';
 
         const combinedActivities = [
-            ...trocasRealizadas.map(t => ({ ...t, type: 'computador', dataHora: parseDataHora(t.dataHora) })),
+            ...registrosComputadoresDashboard.map(t => ({ ...t, type: 'computador', dataHora: parseDataHora(t.dataHora), imported: !!t.__importado, importedId: t.__importado ? t.id : null })),
             ...trocasMonitores.map(t => ({ ...t, type: 'monitor', dataHora: parseDataHora(t.dataHora) }))
-        ].filter(a => a.dataHora); // Filtra itens sem data válida
+        ]; // Inclui importados mesmo sem data de troca cadastrada
 
-        combinedActivities.sort((a, b) => b.dataHora - a.dataHora);
+        combinedActivities.sort((a, b) => (b.dataHora?.getTime?.() || 0) - (a.dataHora?.getTime?.() || 0));
 
         const recentActivities = combinedActivities.slice(0, 5);
 
@@ -2287,14 +2288,15 @@
         } else {
             recentActivities.forEach(activity => {
                 const li = document.createElement('li');
-                li.className = 'activity-feed-item';
-                const relativeTime = activity.dataHora ? getRelativeTime(activity.dataHora) : 'Data inválida';
+                li.className = 'activity-feed-item' + (activity.imported ? ' interactive' : '');
+                if (activity.imported) { li.title = 'Clique para editar este ativo importado'; li.onclick = () => editarAtivoImportado(activity.importedId); }
+                const relativeTime = activity.dataHora ? getRelativeTime(activity.dataHora) : (activity.imported ? 'Inventário importado' : 'Data não informada');
 
                 let text = '';
                 let icon = '';
                 if (activity.type === 'computador') {
                     icon = 'swap_horiz';
-                    text = `<b>${activity.usuario}</b> trocou o ativo <b>${activity.serialVoke || activity.placaVoke}</b> pelo novo <b>${activity.maquinaPositivo}</b>.`;
+                    text = activity.imported ? `<b>${activity.usuario}</b> — ativo importado <b>${activity.serialVoke || activity.placaVoke || activity.maquinaPositivo}</b>.` : `<b>${activity.usuario}</b> trocou o ativo <b>${activity.serialVoke || activity.placaVoke}</b> pelo novo <b>${activity.maquinaPositivo}</b>.`;
                 } else { // monitor
                     icon = 'desktop_windows';
                     text = `<b>${activity.usuario}</b> trocou o monitor <b>${activity.monitorAntigoSerial}</b> pelo novo <b>${activity.monitorNovoSerial}</b>.`;
@@ -4532,7 +4534,23 @@
         showToast('Novo monitor preparado para agendamento.', 'info');
     }
 
+    let idEdicaoAtivoImportado = null;
+
+    async function editarAtivoImportado(id) {
+        const item = await db.ativosImportados.get(id);
+        if (!item) return showToast('Ativo importado não encontrado.', 'error');
+        idEdicaoAtivoImportado = id;
+        const keys = Object.keys(item);
+        document.getElementById("editUsuario").value = item[localizarColunaImportacao(keys,['USUARIO','NOME','COLABORADOR']) || vokeKeys.usuario] || '';
+        document.getElementById("editPlaca").value = item[localizarColunaImportacao(keys,['PLACA VOKE','PLACA']) || vokeKeys.placa] || '';
+        document.getElementById("editSerial").value = item[localizarColunaImportacao(keys,['SERIAL VOKE','SERIAL']) || vokeKeys.serial] || '';
+        document.getElementById("editMaquina").value = item[localizarColunaImportacao(keys,['POSITIVO','NOME POSITIVO','PLACA POSITIVO']) || 'Positivo'] || '';
+        document.getElementById("editSetor").value = item[localizarColunaImportacao(keys,['SETOR','DEPARTAMENTO']) || 'Setor'] || '';
+        document.getElementById("modalEdicao").style.display = "flex";
+    }
+
     function editarTroca(index) {
+        idEdicaoAtivoImportado = null;
         indexEdicaoAtual = index;
         const troca = trocasRealizadas[index];
         document.getElementById("editUsuario").value = troca.usuario;
@@ -4543,7 +4561,25 @@
         document.getElementById("modalEdicao").style.display = "flex";
     }
 
-    function salvarEdicao() {
+    async function salvarEdicao() {
+        if (idEdicaoAtivoImportado !== null) {
+            const item = await db.ativosImportados.get(idEdicaoAtivoImportado);
+            if (!item) return showToast('Ativo importado não encontrado.', 'error');
+            const keys = Object.keys(item);
+            item[localizarColunaImportacao(keys,['USUARIO','NOME','COLABORADOR']) || 'Usuário'] = document.getElementById("editUsuario").value.toUpperCase();
+            item[localizarColunaImportacao(keys,['PLACA VOKE','PLACA']) || 'Placa Voke'] = document.getElementById("editPlaca").value.toUpperCase();
+            item[localizarColunaImportacao(keys,['SERIAL VOKE','SERIAL']) || 'Serial Voke'] = document.getElementById("editSerial").value.toUpperCase();
+            item[localizarColunaImportacao(keys,['POSITIVO','NOME POSITIVO','PLACA POSITIVO']) || 'Positivo'] = document.getElementById("editMaquina").value.toUpperCase();
+            item[localizarColunaImportacao(keys,['SETOR','DEPARTAMENTO']) || 'Setor'] = document.getElementById("editSetor").value.toUpperCase();
+            await db.ativosImportados.put(item);
+            inventarioImportadoRelatorioCache = await db.ativosImportados.toArray();
+            idEdicaoAtivoImportado = null;
+            atualizarVisualizacaoRelatorio();
+            await atualizarDashboard();
+            document.getElementById("modalEdicao").style.display = "none";
+            showToast("Ativo importado atualizado.", "success");
+            return;
+        }
         trocasRealizadas[indexEdicaoAtual] = {
             usuario: document.getElementById("editUsuario").value.toUpperCase(),
             placaVoke: document.getElementById("editPlaca").value.toUpperCase(),
@@ -4731,7 +4767,7 @@
             const indexOriginal = trocasRealizadas.indexOf(troca);
             const row = document.createElement("tr");
             const acoes = troca.__importado
-                ? '<td><span class="badge badge-info">Importado</span></td>'
+                ? '<td><button class="btn-icon btn-editar" onclick="editarAtivoImportado(' + troca.id + ')" title="Editar ativo importado"><span class="material-symbols-rounded">edit</span></button> <span class="badge badge-info">Importado</span></td>'
                 : `<td class="action-buttons">
                     <button class="btn-icon btn-copy" onclick="copiarDadosTroca(${indexOriginal})" title="Copiar Dados"><span class="material-symbols-rounded">content_copy</span></button>
                     <button class="btn-icon btn-editar" onclick="editarTroca(${indexOriginal})" title="Editar Troca"><span class="material-symbols-rounded">edit</span></button>
