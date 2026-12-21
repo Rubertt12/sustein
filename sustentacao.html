@@ -5253,11 +5253,11 @@
                 const cUsuario = acharColuna(headers, ['Usuário', 'Usuario', 'Nome']);
                 const cPlaca = acharColuna(headers, ['Placa Voke', 'PLACA VOKE', 'Placa']);
                 const cSerial = acharColuna(headers, ['Serial Voke', 'SERIAL VOKE', 'Serial']);
-                const cPositivo = acharColuna(headers, ['Nova Máquina', 'Maquina Positivo', 'Positivo']);
-                const cModelo = acharColuna(headers, ['Modelo', 'Modelo da Máquina', 'Modelo Equipamento', 'Descrição Modelo']);
-                const cSerialMaquina = acharColuna(headers, ['SN da máquina', 'SN Máquina', 'Serial Positivo', 'SN Positivo', 'Serial da Máquina', 'Número de Série Positivo']);
+                const cPositivo = acharColuna(headers, ['Nova Máquina', 'Maquina Positivo', 'Positivo', 'Nome da Máquina', 'Modelo / Máquina', 'Modelo Máquina', 'Equipamento']);
+                const cModelo = acharColuna(headers, ['Modelo', 'Modelo da Máquina', 'Modelo Equipamento', 'Descrição Modelo', 'Modelo / Máquina', 'Modelo Máquina']);
+                const cSerialMaquina = acharColuna(headers, ['SN da máquina', 'SN Máquina', 'Serial Positivo', 'SN Positivo', 'Serial da Máquina', 'Número de Série Positivo', 'Número de Série', 'Serial Máquina']);
                 const cSetor = acharColuna(headers, ['Setor', 'Departamento']);
-                const cStatus = acharColuna(headers, ['Status']);
+                const cStatus = acharColuna(headers, ['Status da Troca', 'Situação da Troca', 'Resultado', 'Status', 'Situação']);
                 const cDataHora = acharColuna(headers, ['Data/Hora', 'Data Hora', 'Data']);
 
                 tempTrocasRealizadas = rows.map(row => {
@@ -5274,8 +5274,12 @@
                         dataHora: o[cDataHora] || ''
                     };
                 }).filter(t => {
-                    const ehInventarioImportado = String(t.status || '').toUpperCase().includes('IMPORTADO');
-                    return (ehInventarioImportado || t.usuario !== 'DESCONHECIDO') && (ehInventarioImportado || t.dataHora);
+                    const status = String(t.status || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toUpperCase();
+                    const ehInventarioImportado = status.includes('IMPORTADO');
+                    const temIdentificador = [t.placaVoke, t.serialVoke, t.maquinaPositivo, t.serialMaquina]
+                        .some(valor => valor && !['-', 'S/N', 'SN', 'N/A', 'N/D'].includes(String(valor).trim().toUpperCase()));
+                    // Não descarta uma troca efetuada só porque a data/hora veio vazia na planilha.
+                    return ehInventarioImportado || (t.usuario !== 'DESCONHECIDO' && (temIdentificador || !!t.dataHora));
                 });
                 tempTrocasRealizadas.sort((a,b) => (parseDataHora(b.dataHora)||0) - (parseDataHora(a.dataHora)||0));
                 trocasImportadas = tempTrocasRealizadas.length;
@@ -5372,7 +5376,9 @@
             atualizarVisualizacaoRelatorio();
             atualizarDashboard();
             atualizarFilaVisual();
-            if (typeof atualizarFilaVisualMonitores === 'function') atualizarFilaVisualMonitores(); // Verifica se a função existe antes de chamar
+            if (typeof atualizarFilaVisualMonitores === 'function') atualizarFilaVisualMonitores();
+            // Mantém Devolução / Estoque TI atualizado imediatamente após ler o relatório.
+            if (typeof atualizarControleMaquinasPositivo === 'function') atualizarControleMaquinasPositivo(); // Verifica se a função existe antes de chamar
         atualizarSeletorSetores(); // Garante que os seletores de setor sejam atualizados
             const resumo = `${trocasImportadas} trocas de computadores, ${agendamentosImportados} agendamentos, ${trocasMonitoresImportadas} trocas de monitores e ${agendamentosMonitoresImportados} agendamentos de monitores`;
             showToast(`Dados operacionais sincronizados: ${resumo}.`, 'success');
@@ -6929,7 +6935,7 @@ function sincronizarMaquinasPositivoDoHistorico() {
     const obter = (registro, chaves) => {
         for (const chave of chaves) {
             const valor = normalizarValor(registro?.[chave]);
-            if (valor && !['S/N','SN','N/A','-','N/D'].includes(valor.toUpperCase())) return valor;
+            if (valor && !['S/N','SN','N/A','-','N/D','DESCONHECIDO'].includes(valor.toUpperCase())) return valor;
         }
         return '';
     };
@@ -6944,10 +6950,15 @@ function sincronizarMaquinasPositivoDoHistorico() {
         if (placa) return 'VOKE-PL-' + normalizarChaveMaquinaPositivo(placa);
         return '';
     };
-    const statusNormalizado = registro => normalizarValor(registro?.status || 'TROCA EFETUADA')
-        .normalize('NFD').replace(/[\\u0300-\\u036f]/g,'').toUpperCase();
+    const statusNormalizado = registro => normalizarValor(
+        registro?.status ?? registro?.situacao ?? registro?.statusTroca ?? registro?.resultado ?? 'TROCA EFETUADA'
+    ).normalize('NFD').replace(/[\u0300-\u036f]/g,'').toUpperCase();
     let adicionadas = 0;
-    origem.filter(t => !t.__importado && statusNormalizado(t).includes('TROCA EFETUADA')).forEach(t => {
+    origem.filter(t => {
+        if (t.__importado) return false;
+        const status = statusNormalizado(t);
+        return status.includes('TROCA EFETUADA') || status.includes('TROCA REALIZADA') || status === 'EFETUADA';
+    }).forEach(t => {
         const nomePositivo = obter(t, ['maquinaPositivo','Positivo','nomePositivo']);
         const serialMaquina = obter(t, ['serialMaquina','serialPositivo','snPositivo','serialMaquinaPositivo','snMaquina','numeroSeriePositivo','SN da máquina','SN Máquina']);
         const placaVoke = obter(t, ['placaVoke','PLACA VOKE','Placa Voke','placa']);
