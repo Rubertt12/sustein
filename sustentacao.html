@@ -3309,11 +3309,12 @@
                 const normalizar = valor => String(valor ?? '').trim().toUpperCase().replace(/\\s+/g, '');
                 const placas = new Set(existentes.map(item => normalizar(item[vokeKeys.placa])).filter(Boolean));
                 const seriais = new Set(existentes.map(item => normalizar(item[vokeKeys.serial])).filter(Boolean));
-                const positivos = new Set(existentes.map(item => normalizar(item.Positivo || item.POSITIVO)).filter(Boolean));
+                const chavePositivo = item => localizarColunaImportacao(Object.keys(item || {}), ['POSITIVO','NOME POSITIVO','PLACA POSITIVO']) || 'Positivo';
+                const positivos = new Set(existentes.map(item => normalizar(item[chavePositivo(item)])).filter(Boolean));
                 const pendentes = importadosPersistidos.filter(({id, ...item}) => {
                     const placa = normalizar(item[vokeKeys.placa]);
                     const serial = normalizar(item[vokeKeys.serial]);
-                    const positivo = normalizar(item.Positivo || item.POSITIVO);
+                    const positivo = normalizar(item[chavePositivo(item)]);
                     if ((placa && placas.has(placa)) || (serial && seriais.has(serial)) || (positivo && positivos.has(positivo))) return false;
                     if (placa) placas.add(placa);
                     if (serial) seriais.add(serial);
@@ -6475,7 +6476,7 @@ async function confirmarImportacaoInventario() {
         if (finais.length) {
             await db.transaction('rw', db.ativos, db.ativosImportados, async () => {
                 await db.ativos.bulkAdd(finais);
-                await db.ativosImportados.bulkAdd(finais);
+                await db.ativosImportados.bulkAdd(finais.map(({id, ...item}) => item));
             });
         }
         mensagem.textContent = 'Importação concluída: ' + finais.length + ' registro(s) adicionado(s). ' + (importacaoInventarioPendente.length-finais.length) + ' duplicado(s) foram ignorados na validação final.';
