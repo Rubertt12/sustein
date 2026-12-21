@@ -5281,7 +5281,7 @@
                         usuario: String(o[cUsuario] || 'DESCONHECIDO'),
                         placaVoke: String(o[cPlaca] || '-'),
                         serialVoke: String(o[cSerial] || '-'),
-                        maquinaPositivo: serialPositivoDetectado ? 'Positivo' : (valorMaquina || '-'),
+                        maquinaPositivo: serialPositivoDetectado || (valorMaquina || '-'),
                         modelo: serialPositivoDetectado ? 'Positivo' : (cModelo ? String(o[cModelo] || '') : ''),
                         serialMaquina: serialPositivoDetectado || valorSerial,
                         setor: String(o[cSetor] || '-').toUpperCase(),
@@ -6967,8 +6967,11 @@ function sincronizarMaquinasPositivoDoHistorico() {
         const serialVoke = obter(t, ['serialVoke','SERIAL VOKE','Serial Voke','serial']);
         const valorIdentificadorPositivo = serialMaquina || nomePositivo;
         const positivoAlfanumerico = /^[A-Z0-9]{7,}$/i.test(valorIdentificadorPositivo) && /[A-Z]/i.test(valorIdentificadorPositivo) && /\d/.test(valorIdentificadorPositivo);
-        if (positivoAlfanumerico) { serialMaquina = valorIdentificadorPositivo; nomePositivo = 'Positivo'; }
-        const modelo = positivoAlfanumerico ? 'Positivo' : (obter(t, ['modelo','modeloMaquina','modeloEquipamento','descricaoModelo','model','Modelo']) || nomePositivo);
+        if (positivoAlfanumerico) { serialMaquina = valorIdentificadorPositivo; nomePositivo = valorIdentificadorPositivo; }
+        const modeloOrigem = obter(t, ['modelo','modeloMaquina','modeloEquipamento','descricaoModelo','model','Modelo']);
+        const modelo = positivoAlfanumerico
+            ? (modeloOrigem && modeloOrigem.toUpperCase() !== 'POSITIVO' ? modeloOrigem : 'Positivo')
+            : (modeloOrigem || nomePositivo);
         const chave = chaveEquipamento(t, indiceOrigem);
         if (!chave) return;
         let maquina = controleMaquinasPositivo.find(m =>
@@ -6980,6 +6983,7 @@ function sincronizarMaquinasPositivoDoHistorico() {
         const usuario = obter(t, ['usuario','Usuario','colaborador','nomeUsuario']);
         const setor = obter(t, ['setor','Setor','departamento']);
         if (maquina) {
+            if (positivoAlfanumerico && (!maquina.maquinaPositivo || String(maquina.maquinaPositivo).trim().toUpperCase() === 'POSITIVO')) maquina.maquinaPositivo = serialMaquina;
             maquina.modelo = maquina.modelo || modelo;
             maquina.serialMaquina = maquina.serialMaquina || serialMaquina;
             maquina.maquinaPositivo = maquina.maquinaPositivo || nomePositivo;
