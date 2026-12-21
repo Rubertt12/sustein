@@ -5589,6 +5589,25 @@
     //     }
     // }
 
+    function obterCentroCustoPersistenteDaTroca(troca) {
+        const norm = v => String(v || '').normalize('NFD').replace(/[\u0300-\u036f]/g,'').trim().toLocaleUpperCase('pt-BR');
+        const ids = [troca?.serialMaquina, troca?.maquinaPositivo, troca?.placaVoke, troca?.serialVoke]
+            .map(norm).filter(v => v && !['-','S/N','SN','N/A','N/D'].includes(v));
+        let candidatas = (Array.isArray(controleMaquinasPositivo) ? controleMaquinasPositivo : [])
+            .filter(m => {
+                const idsMaquina = [m?.serialMaquina,m?.maquinaPositivo,m?.placaVoke,m?.serialVoke].map(norm);
+                return ids.some(id => idsMaquina.includes(id));
+            });
+        if (candidatas.length !== 1) {
+            const usuario = norm(troca?.usuario), setor = norm(troca?.setor);
+            const porPessoaSetor = (Array.isArray(controleMaquinasPositivo) ? controleMaquinasPositivo : [])
+                .filter(m => norm(m?.usuarioAtual) === usuario && norm(m?.setor) === setor && usuario && setor);
+            if (porPessoaSetor.length === 1) candidatas = porPessoaSetor;
+        }
+        const ccMaquina = candidatas.length === 1 ? String(candidatas[0]?.centroCusto || '').trim() : '';
+        return (ccMaquina || String(troca?.centroCusto || '')).trim().toLocaleUpperCase('pt-BR');
+    }
+
     async function autoSaveReport() {
         salvarTudo();
         const wb = XLSX.utils.book_new();
@@ -5603,7 +5622,7 @@
         const inventarioParaRelatorio = await db.ativosImportados.toArray();
         const linhasComputadores = trocasRealizadas.map(t => [
             t.usuario, t.placaVoke, t.serialVoke, t.maquinaPositivo, t.setor,
-            t.status || 'TROCA EFETUADA', t.dataHora, t.centroCusto || ''
+            t.status || 'TROCA EFETUADA', t.dataHora, obterCentroCustoPersistenteDaTroca(t)
         ]);
         // Tudo que está nesta tabela já passou pela validação e foi gravado em
         // ativosImportados. Não deduplicar novamente contra trocasRealizadas:
