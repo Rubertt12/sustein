@@ -5176,3 +5176,16 @@ body [data-kpi-id][hidden] {
 #tabelaInventarioImportado thead th::after {
     content: none;
 }
+
+/* Centraliza também os dados das linhas do relatório */
+#tabelaTrocas tbody td,
+#tabelaTrocasMonitores tbody td {
+    text-align: center !important;
+    vertical-align: middle !important;
+}
+
+#tabelaTrocas tbody td .badge,
+#tabelaTrocasMonitores tbody td .badge {
+    margin-left: auto;
+    margin-right: auto;
+}
