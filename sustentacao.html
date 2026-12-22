@@ -3789,11 +3789,18 @@
 
     function ativoCorrespondeBuscaFlexivel(ativo, termo) {
         const termos = normalizarTermosBuscaAtivo(termo);
-        if (!termos.length) return true;
-        const textoAtivo = normalizarTermosBuscaAtivo(
-            Object.values(ativo || {}).filter(valor => valor !== null && valor !== undefined && typeof valor !== 'object').join(' ')
-        ).join(' ');
-        return termos.every(parte => textoAtivo.includes(parte));
+        if (!termos.length) return false;
+
+        // A busca em lote deve considerar somente os campos de identificação do ativo.
+        const nome = normalizarTermosBuscaAtivo(ativo?.[vokeKeys.usuario] || '');
+        const placa = normalizarTermosBuscaAtivo(ativo?.[vokeKeys.placa] || '').join('');
+        const serial = normalizarTermosBuscaAtivo(ativo?.[vokeKeys.serial] || '').join('');
+        const nomeCorresponde = termos.every(parte => nome.includes(parte));
+        const identificador = termos.join('');
+        const placaCorresponde = identificador.length >= 3 && placa.includes(identificador);
+        const serialCorresponde = identificador.length >= 3 && serial.includes(identificador);
+
+        return nomeCorresponde || placaCorresponde || serialCorresponde;
     }
 
     function alternarBuscaEmLote() {
@@ -3850,8 +3857,6 @@
                     );
                     return !isExchanged && !isInQueue;
                 });
-            } else if (!termo) {
-                resultados = await db.ativos.toArray();
             } else if (Array.isArray(termosEmLote) && termosEmLote.length) {
                 const todosAtivos = await db.ativos.toArray();
                 resultados = todosAtivos.filter(item =>
@@ -3863,6 +3868,8 @@
                     ? encontrados + ' ativo(s) encontrado(s) para ' + termosEmLote.length + ' termo(s).'
                     : 'Nenhum ativo encontrado para os termos informados.';
                 if (!encontrados) showToast('Nenhum ativo corresponde aos nomes informados.', 'warning');
+            } else if (!termo) {
+                resultados = await db.ativos.toArray();
             } else {
                 resultados = await db.ativos.filter(item => ativoCorrespondeBuscaFlexivel(item, termo)).toArray();
             }
