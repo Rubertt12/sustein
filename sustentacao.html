@@ -3981,6 +3981,22 @@
                 sugestoesUl.style.display = 'none';
                 filtros.style.display = 'none';
             };
+
+            // Na busca em lote, cada ativo disponível pode ser enviado diretamente ao fluxo de agendamento.
+            if (statusFiltro === 'disponivel') {
+                const botaoAgendar = document.createElement('button');
+                botaoAgendar.type = 'button';
+                botaoAgendar.className = 'ms-btn ms-btn-sm ms-btn-success asset-batch-schedule-btn';
+                botaoAgendar.textContent = 'Agendar';
+                botaoAgendar.style.marginLeft = '10px';
+                botaoAgendar.addEventListener('click', (evento) => {
+                    evento.preventDefault();
+                    evento.stopPropagation();
+                    selecionarAtivoEncontrado(ativo);
+                    abrirModalHorario();
+                });
+                li.appendChild(botaoAgendar);
+            }
             sugestoesUl.appendChild(li);
         });
 
