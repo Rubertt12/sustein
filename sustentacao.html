@@ -618,6 +618,9 @@
                 <button onclick="showSettingsSection('settings-customization-view')" class="ms-btn ms-btn-secondary">
                     <span class="material-symbols-rounded">tune</span> Personalização Completa
                 </button>
+                <button onclick="showSettingsSection('settings-report-labels-view')" class="ms-btn ms-btn-secondary">
+                    <span class="material-symbols-rounded">edit_note</span> Nomes das Colunas do Relatório
+                </button>
                 <button onclick="showSettingsSection('settings-dashboard-view')" class="ms-btn ms-btn-secondary">
                     <span class="material-symbols-rounded">dashboard</span> Configurações do Dashboard
                 </button>
@@ -903,6 +906,43 @@
                     </button>
                     <span id="customizerSaveStatus" class="text-secondary" aria-live="polite">Preferências salvas neste dispositivo.</span>
                 </div>
+            </div>
+        </div>
+
+        <!-- Personalização dos nomes das colunas do relatório -->
+        <div id="settings-report-labels-view" class="settings-sub-view">
+            <div class="settings-header">
+                <button onclick="showSettingsMainMenu()" class="ms-btn ms-btn-sm ms-btn-secondary" style="margin-right:10px;">
+                    <span class="material-symbols-rounded">arrow_back</span> Voltar
+                </button>
+                <span class="material-symbols-rounded">edit_note</span>
+                <h3>Nomes das Colunas do Relatório</h3>
+            </div>
+            <div class="settings-section-content">
+                <p class="text-secondary">Personalize os títulos exibidos nos relatórios de computadores. Os nomes são apenas rótulos visuais: os campos internos, a importação, os filtros e os dados originais continuam iguais.</p>
+                <div class="customizer-group">
+                    <h4>Identificação do equipamento e responsável</h4>
+                    <div class="customizer-grid">
+                        <label>Usuário / colaborador<input id="reportLabelUsuario" type="text" maxlength="40"></label>
+                        <label>Placa patrimonial<input id="reportLabelPlacaVoke" type="text" maxlength="40"></label>
+                        <label>Serial patrimonial<input id="reportLabelSerialVoke" type="text" maxlength="40"></label>
+                        <label>Equipamento / modelo (atual “Positivo”)<input id="reportLabelMaquina" type="text" maxlength="40"></label>
+                        <label>Setor / departamento<input id="reportLabelSetor" type="text" maxlength="40"></label>
+                    </div>
+                </div>
+                <div class="customizer-group">
+                    <h4>Controle da troca</h4>
+                    <div class="customizer-grid">
+                        <label>Data e horário<input id="reportLabelDataHora" type="text" maxlength="40"></label>
+                        <label>Status<input id="reportLabelStatus" type="text" maxlength="40"></label>
+                        <label>Ações<input id="reportLabelAcoes" type="text" maxlength="40"></label>
+                    </div>
+                </div>
+                <div class="customizer-actions" style="display:flex;gap:10px;flex-wrap:wrap;">
+                    <button type="button" class="ms-btn ms-btn-success" onclick="salvarNomesColunasRelatorio()"><span class="material-symbols-rounded">save</span> Salvar nomes</button>
+                    <button type="button" class="ms-btn ms-btn-secondary" onclick="restaurarNomesColunasRelatorio()"><span class="material-symbols-rounded">restart_alt</span> Restaurar padrão</button>
+                </div>
+                <p class="text-secondary" style="font-size:12px;margin-top:10px;">Esta personalização fica salva neste navegador/dispositivo. Cada ambiente pode definir seus próprios nomes.</p>
             </div>
         </div>
 
@@ -2605,6 +2645,7 @@
     async function carregarInventarioImportadoRelatorio() {
         const tbody = document.querySelector("#tabelaInventarioImportado tbody");
         const vazio = document.getElementById("emptyInventarioImportado");
+        aplicarNomesColunasRelatorio();
         if (!tbody || !vazio) return;
         try {
             inventarioImportadoRelatorioCache = await db.ativosImportados.toArray();
@@ -5072,6 +5113,115 @@
         return { itens: itensPaginados, total: dadosFiltrados.length };
     }
 
+    const NOMES_COLUNAS_RELATORIO_PADRAO = {
+        usuario: 'Usuário',
+        placaVoke: 'Placa Voke',
+        serialVoke: 'Serial Voke',
+        maquina: 'Positivo',
+        setor: 'Setor',
+        dataHora: 'Data/Hora',
+        status: 'Status',
+        acoes: 'Ações'
+    };
+    let nomesColunasRelatorio = carregarNomesColunasRelatorio();
+
+    function carregarNomesColunasRelatorio() {
+        try {
+            const salvos = JSON.parse(localStorage.getItem('susteinNomesColunasRelatorio_v1') || '{}');
+            return { ...NOMES_COLUNAS_RELATORIO_PADRAO, ...salvos };
+        } catch (erro) {
+            console.warn('Não foi possível carregar os nomes personalizados das colunas.', erro);
+            return { ...NOMES_COLUNAS_RELATORIO_PADRAO };
+        }
+    }
+
+    function obterNomeColunaRelatorio(chave) {
+        return escaparHtmlImportacao(nomesColunasRelatorio[chave] || NOMES_COLUNAS_RELATORIO_PADRAO[chave] || chave);
+    }
+
+    function preencherEditorNomesColunasRelatorio() {
+        const ids = {
+            usuario: 'reportLabelUsuario',
+            placaVoke: 'reportLabelPlacaVoke',
+            serialVoke: 'reportLabelSerialVoke',
+            maquina: 'reportLabelMaquina',
+            setor: 'reportLabelSetor',
+            dataHora: 'reportLabelDataHora',
+            status: 'reportLabelStatus',
+            acoes: 'reportLabelAcoes'
+        };
+        Object.entries(ids).forEach(([chave,id]) => {
+            const campo = document.getElementById(id);
+            if (campo) campo.value = nomesColunasRelatorio[chave] || NOMES_COLUNAS_RELATORIO_PADRAO[chave];
+        });
+    }
+
+    function aplicarNomesColunasRelatorio() {
+        const tabela = document.getElementById('tabelaTrocas');
+        if (tabela) {
+            const cabecalhos = tabela.querySelectorAll('thead th');
+            const chaves = ['usuario','placaVoke','serialVoke','maquina','setor','dataHora','status','acoes'];
+            cabecalhos.forEach((th, indice) => {
+                if (chaves[indice]) th.textContent = nomesColunasRelatorio[chaves[indice]] || NOMES_COLUNAS_RELATORIO_PADRAO[chaves[indice]];
+            });
+        }
+        const tabelaInventario = document.getElementById('tabelaInventarioImportado');
+        if (tabelaInventario) {
+            const cabecalhos = tabelaInventario.querySelectorAll('thead th');
+            const chaves = ['usuario','placaVoke','serialVoke','maquina','setor'];
+            cabecalhos.forEach((th, indice) => {
+                if (chaves[indice]) th.textContent = nomesColunasRelatorio[chaves[indice]] || NOMES_COLUNAS_RELATORIO_PADRAO[chaves[indice]];
+            });
+        }
+        const tabelaMonitores = document.getElementById('tabelaTrocasMonitores');
+        if (tabelaMonitores) {
+            const cabecalhos = tabelaMonitores.querySelectorAll('thead th');
+            const chaves = ['usuario','setor',null,null,'dataHora','acoes'];
+            cabecalhos.forEach((th, indice) => {
+                if (chaves[indice]) th.textContent = nomesColunasRelatorio[chaves[indice]] || NOMES_COLUNAS_RELATORIO_PADRAO[chaves[indice]];
+            });
+        }
+    }
+
+    function salvarNomesColunasRelatorio() {
+        const ids = {
+            usuario: 'reportLabelUsuario',
+            placaVoke: 'reportLabelPlacaVoke',
+            serialVoke: 'reportLabelSerialVoke',
+            maquina: 'reportLabelMaquina',
+            setor: 'reportLabelSetor',
+            dataHora: 'reportLabelDataHora',
+            status: 'reportLabelStatus',
+            acoes: 'reportLabelAcoes'
+        };
+        const novos = {};
+        for (const [chave,id] of Object.entries(ids)) {
+            const valor = String(document.getElementById(id)?.value || '').trim();
+            if (!valor) {
+                showToast('Preencha todos os nomes das colunas antes de salvar.', 'warning');
+                document.getElementById(id)?.focus();
+                return;
+            }
+            novos[chave] = valor;
+        }
+        nomesColunasRelatorio = { ...NOMES_COLUNAS_RELATORIO_PADRAO, ...novos };
+        localStorage.setItem('susteinNomesColunasRelatorio_v1', JSON.stringify(nomesColunasRelatorio));
+        aplicarNomesColunasRelatorio();
+        atualizarVisualizacaoRelatorio();
+        if (reportTabAtual === 'inventario') carregarInventarioImportadoRelatorio();
+        showToast('Nomes das colunas atualizados neste ambiente.', 'success');
+    }
+
+    function restaurarNomesColunasRelatorio() {
+        nomesColunasRelatorio = { ...NOMES_COLUNAS_RELATORIO_PADRAO };
+        localStorage.removeItem('susteinNomesColunasRelatorio_v1');
+        preencherEditorNomesColunasRelatorio();
+        aplicarNomesColunasRelatorio();
+        atualizarVisualizacaoRelatorio();
+        if (reportTabAtual === 'inventario') carregarInventarioImportadoRelatorio();
+        showToast('Nomes padrão restaurados.', 'success');
+    }
+
     function getStatusBadge(status) {
         const statusClass = {
             "TROCA EFETUADA": "badge-success",
@@ -5081,6 +5231,7 @@
     }
 
     function atualizarTabelaVisual() {
+        aplicarNomesColunasRelatorio();
         const tbody = document.querySelector("#tabelaTrocas tbody");
         const emptyView = document.getElementById("emptyRelatorio");
         tbody.innerHTML = "";
@@ -5106,6 +5257,7 @@
     }
 
     function atualizarGridVisual() {
+        aplicarNomesColunasRelatorio();
         const gridContainer = document.getElementById("gridContainer");
         const emptyView = document.getElementById("emptyRelatorio");
         gridContainer.innerHTML = "";
@@ -5123,11 +5275,11 @@
                     ${getStatusBadge(troca.status)}
                 </div>
                 <div class="grid-card-body">
-                    <p><strong>Placa Voke:</strong> ${troca.placaVoke}</p>
-                    <p><strong>Serial Voke:</strong> ${troca.serialVoke}</p>
-                    <p><strong>Positivo:</strong> ${troca.maquinaPositivo}</p>
-                    <p><strong>Setor:</strong> ${troca.setor}</p>
-                    <p class="grid-card-datetime"><strong>Data:</strong> ${troca.dataHora || '-'}</p>
+                    <p><strong>${obterNomeColunaRelatorio('placaVoke')}:</strong> ${escaparHtmlImportacao(troca.placaVoke)}</p>
+                    <p><strong>${obterNomeColunaRelatorio('serialVoke')}:</strong> ${escaparHtmlImportacao(troca.serialVoke)}</p>
+                    <p><strong>${obterNomeColunaRelatorio('maquina')}:</strong> ${escaparHtmlImportacao(troca.maquinaPositivo)}</p>
+                    <p><strong>${obterNomeColunaRelatorio('setor')}:</strong> ${escaparHtmlImportacao(troca.setor)}</p>
+                    <p class="grid-card-datetime"><strong>${obterNomeColunaRelatorio('dataHora')}:</strong> ${escaparHtmlImportacao(troca.dataHora || '-')}</p>
                 </div>
                 ${troca.__importado ? '<div class="grid-card-datetime"><button class="btn-icon btn-editar" onclick="editarAtivoImportado(' + troca.id + ')" title="Editar ativo importado"><span class="material-symbols-rounded">edit</span></button></div>' : '<div class="action-buttons"><button class="btn-icon btn-copy" onclick="copiarDadosTroca(' + indexOriginal + ')" title="Copiar Dados"><span class="material-symbols-rounded">content_copy</span></button><button class="btn-icon btn-editar" onclick="editarTroca(' + indexOriginal + ')" title="Editar Troca"><span class="material-symbols-rounded">edit</span></button><button class="btn-icon btn-remover" onclick="removerTroca(' + indexOriginal + ')" title="Remover Troca"><span class="material-symbols-rounded">delete</span></button></div>'}
             `;
@@ -5173,6 +5325,7 @@
     }
 
     function atualizarTabelaMonitores() {
+        aplicarNomesColunasRelatorio();
         const tbody = document.querySelector("#tabelaTrocasMonitores tbody");
         const emptyView = document.getElementById("emptyRelatorio");
         tbody.innerHTML = "";
@@ -7754,6 +7907,8 @@ function inicializarRecolhimentoLifecycle() {
 }
 
 document.addEventListener('DOMContentLoaded', () => {
+    preencherEditorNomesColunasRelatorio();
+    aplicarNomesColunasRelatorio();
     inicializarControleMaquinasPositivo();
     atualizarControleMaquinasPositivo();
     inicializarRecolhimentoLifecycle();
