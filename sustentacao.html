@@ -3772,11 +3772,11 @@
     function normalizarTermosBuscaAtivo(valor) {
         return String(valor || '')
             .normalize('NFD')
-            .replace(/[\\u0300-\\u036f]/g, '')
+            .replace(/[\u0300-\u036f]/g, '')
             .toUpperCase()
             .replace(/[^A-Z0-9]+/g, ' ')
             .trim()
-            .split(/\\s+/)
+            .split(/\s+/)
             .filter(Boolean);
     }
 
