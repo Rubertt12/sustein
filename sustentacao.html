@@ -3836,19 +3836,49 @@
     });
 
     function exibirListaSugestoesAtivos(listaAtivos) {
+        const searchBox = document.querySelector('#panel-registrar-troca .search-box');
+        if (!searchBox) return;
+
         let sugestoesUl = document.getElementById('sugestoesBuscaAtivos');
-        
         if (!sugestoesUl) {
-            const searchBox = document.querySelector('.search-box');
             sugestoesUl = document.createElement('ul');
             sugestoesUl.id = 'sugestoesBuscaAtivos';
             sugestoesUl.className = 'suggestions-list';
-            searchBox.style.position = 'relative';
             searchBox.appendChild(sugestoesUl);
         }
 
+        let filtros = document.getElementById('filtrosStatusBuscaAtivos');
+        if (!filtros) {
+            filtros = document.createElement('div');
+            filtros.id = 'filtrosStatusBuscaAtivos';
+            filtros.className = 'asset-search-status-filters';
+            filtros.innerHTML = `
+                <button type="button" class="asset-status-filter active" data-status-filter="disponivel">
+                    <span>Disponíveis</span><strong data-status-count="disponivel">0</strong>
+                </button>
+                <button type="button" class="asset-status-filter" data-status-filter="trocado">
+                    <span>Já trocados</span><strong data-status-count="trocado">0</strong>
+                </button>`;
+            searchBox.appendChild(filtros);
+            filtros.querySelectorAll('[data-status-filter]').forEach(button => {
+                button.addEventListener('click', () => {
+                    const filtro = button.dataset.statusFilter;
+                    filtros.querySelectorAll('[data-status-filter]').forEach(item => {
+                        const ativo = item === button;
+                        item.classList.toggle('active', ativo);
+                        item.setAttribute('aria-pressed', String(ativo));
+                    });
+                    sugestoesUl.dataset.statusFilter = filtro;
+                    aplicarFiltroStatusSugestoesAtivos(sugestoesUl);
+                });
+                button.setAttribute('aria-pressed', String(button.dataset.statusFilter === 'disponivel'));
+            });
+        }
+
         sugestoesUl.innerHTML = '';
-        
+        let totalDisponiveis = 0;
+        let totalTrocados = 0;
+
         listaAtivos.forEach(ativo => {
             const li = document.createElement('li');
             const usr = ativo[vokeKeys.usuario] || 'USUÁRIO NÃO INFORMADO';
@@ -3865,29 +3895,75 @@
                 (item[vokeKeys.serial] && String(item[vokeKeys.serial]).toUpperCase() === srl && srl !== "S/N")
             );
 
-            let statusClass, statusText;
-
+            let statusClass, statusText, statusFiltro;
             if (isExchanged) {
                 statusClass = 'trocado';
                 statusText = 'JÁ TROCADO';
+                statusFiltro = 'trocado';
+                totalTrocados++;
             } else if (isInQueue) {
                 statusClass = 'agendado';
                 statusText = 'AGENDADO';
+                statusFiltro = 'agendado';
             } else {
                 statusClass = 'disponivel';
                 statusText = 'DISPONÍVEL';
+                statusFiltro = 'disponivel';
+                totalDisponiveis++;
             }
 
             li.classList.add(statusClass);
+            li.dataset.status = statusFiltro;
             li.innerHTML = `<strong>${usr}</strong> — Placa: ${plc} | Serial: ${srl} <span class="suggestion-status-badge">${statusText}</span>`;
             li.onclick = () => {
                 selecionarAtivoEncontrado(ativo);
                 sugestoesUl.style.display = 'none';
+                filtros.style.display = 'none';
             };
             sugestoesUl.appendChild(li);
         });
 
+        filtros.querySelector('[data-status-count="disponivel"]').textContent = totalDisponiveis;
+        filtros.querySelector('[data-status-count="trocado"]').textContent = totalTrocados;
+
+        // Ao fazer uma nova busca, inicia mostrando os equipamentos disponíveis.
+        sugestoesUl.dataset.statusFilter = 'disponivel';
+        filtros.querySelectorAll('[data-status-filter]').forEach(button => {
+            const ativo = button.dataset.statusFilter === 'disponivel';
+            button.classList.toggle('active', ativo);
+            button.setAttribute('aria-pressed', String(ativo));
+        });
+
+        aplicarFiltroStatusSugestoesAtivos(sugestoesUl);
+        filtros.style.display = 'grid';
         sugestoesUl.style.display = 'block';
+    }
+
+    function aplicarFiltroStatusSugestoesAtivos(lista) {
+        if (!lista) return;
+        const filtro = lista.dataset.statusFilter || 'disponivel';
+        let visiveis = 0;
+        lista.querySelectorAll('li[data-status]').forEach(item => {
+            const mostrar = item.dataset.status === filtro;
+            item.hidden = !mostrar;
+            if (mostrar) visiveis++;
+        });
+
+        let vazio = lista.querySelector('[data-empty-status]');
+        if (!visiveis) {
+            if (!vazio) {
+                vazio = document.createElement('li');
+                vazio.dataset.emptyStatus = 'true';
+                vazio.className = 'asset-search-empty';
+                lista.appendChild(vazio);
+            }
+            vazio.textContent = filtro === 'disponivel'
+                ? 'Nenhum ativo disponível encontrado.'
+                : 'Nenhum ativo com troca efetuada encontrado.';
+            vazio.hidden = false;
+        } else if (vazio) {
+            vazio.hidden = true;
+        }
     }
 
     function selecionarAtivoEncontrado(ativo) {
