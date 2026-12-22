@@ -5271,8 +5271,8 @@
             card.className = "grid-card-troca";
             card.innerHTML = `
                 <div class="grid-card-header">
-                    <div class="grid-card-usuario">${escaparHtmlImportacao(troca.usuario)}${troca.importadoNovo ? ' <span class="badge badge-info">Importado novo</span>' : ''}</div>
-                    ${getStatusBadge(troca.status)}
+                    <div class="grid-card-usuario"><small>${obterNomeColunaRelatorio('usuario')}:</small> ${escaparHtmlImportacao(troca.usuario)}${troca.importadoNovo ? ' <span class="badge badge-info">Importado novo</span>' : ''}</div>
+                    <div class="grid-card-status"><small>${obterNomeColunaRelatorio('status')}:</small> ${getStatusBadge(troca.status)}</div>
                 </div>
                 <div class="grid-card-body">
                     <p><strong>${obterNomeColunaRelatorio('placaVoke')}:</strong> ${escaparHtmlImportacao(troca.placaVoke)}</p>
