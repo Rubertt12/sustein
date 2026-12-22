@@ -3768,6 +3768,27 @@
         }
     }
 
+    // Normaliza a busca para ignorar acentos, vírgulas, hífens e ordem dos termos.
+    function normalizarTermosBuscaAtivo(valor) {
+        return String(valor || '')
+            .normalize('NFD')
+            .replace(/[\\u0300-\\u036f]/g, '')
+            .toUpperCase()
+            .replace(/[^A-Z0-9]+/g, ' ')
+            .trim()
+            .split(/\\s+/)
+            .filter(Boolean);
+    }
+
+    function ativoCorrespondeBuscaFlexivel(ativo, termo) {
+        const termos = normalizarTermosBuscaAtivo(termo);
+        if (!termos.length) return true;
+        const textoAtivo = normalizarTermosBuscaAtivo(
+            Object.values(ativo || {}).filter(valor => valor !== null && valor !== undefined && typeof valor !== 'object').join(' ')
+        ).join(' ');
+        return termos.every(parte => textoAtivo.includes(parte));
+    }
+
     // --- BUSCA E EXIBIÇÃO ---
     async function buscar(isExplicitSearch = false) {
         const searchBtn = document.getElementById('searchDesktopBtn');
@@ -3807,12 +3828,7 @@
             } else if (!termo) {
                 resultados = await db.ativos.toArray();
             } else {
-                resultados = await db.ativos.filter(item => {
-                    const u = String(item[vokeKeys.usuario] || '').toUpperCase();
-                    const p = String(item[vokeKeys.placa] || '').toUpperCase();
-                    const s = String(item[vokeKeys.serial] || '').toUpperCase();
-                    return p.includes(termo) || s.includes(termo) || u.includes(termo);
-                }).toArray();
+                resultados = await db.ativos.filter(item => ativoCorrespondeBuscaFlexivel(item, termo)).toArray();
             }
 
             if (resultados.length === 0 && termo && termo !== "DISPONIVEL" && isExplicitSearch) {
