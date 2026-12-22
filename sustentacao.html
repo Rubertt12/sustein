@@ -3830,8 +3830,10 @@
     document.addEventListener('click', function(e) {
         const sugestoesUl = document.getElementById('sugestoesBuscaAtivos');
         const buscaInput = document.getElementById('busca');
-        if (sugestoesUl && e.target !== buscaInput && !sugestoesUl.contains(e.target)) {
+        const filtrosStatus = document.getElementById('filtrosStatusBuscaAtivos');
+        if (sugestoesUl && e.target !== buscaInput && !sugestoesUl.contains(e.target) && !(filtrosStatus && filtrosStatus.contains(e.target))) {
             sugestoesUl.style.display = 'none';
+            if (filtrosStatus) filtrosStatus.style.display = 'none';
         }
     });
 
@@ -6618,8 +6620,10 @@
     document.addEventListener('click', function(e) {
         const sugestoesUlAtivos = document.getElementById('sugestoesBuscaAtivos');
         const buscaInputAtivos = document.getElementById('busca');
-        if (sugestoesUlAtivos && e.target !== buscaInputAtivos && !sugestoesUlAtivos.contains(e.target)) {
+        const filtrosStatusAtivos = document.getElementById('filtrosStatusBuscaAtivos');
+        if (sugestoesUlAtivos && e.target !== buscaInputAtivos && !sugestoesUlAtivos.contains(e.target) && !(filtrosStatusAtivos && filtrosStatusAtivos.contains(e.target))) {
             sugestoesUlAtivos.style.display = 'none';
+            if (filtrosStatusAtivos) filtrosStatusAtivos.style.display = 'none';
         }
         const sugestoesUlMonitores = document.getElementById('sugestoesBuscaMonitores');
         const buscaInputMonitores = document.getElementById('busca_monitor');
