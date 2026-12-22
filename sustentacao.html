@@ -5436,7 +5436,23 @@
     criarBotaoSeta("keyboard_double_arrow_left", "Primeira página", 1, paginaAtual === 1);
     criarBotaoSeta("chevron_left", "Página anterior", Math.max(1, paginaAtual - 1), paginaAtual === 1);
 
-    for (let i = 1; i <= totalPaginas; i++) {
+    // Exibe apenas páginas próximas da atual, preservando início e fim.
+    const paginasVisiveis = new Set([1, totalPaginas]);
+    for (let i = Math.max(1, paginaAtual - 1); i <= Math.min(totalPaginas, paginaAtual + 1); i++) {
+        paginasVisiveis.add(i);
+    }
+    const paginasOrdenadas = [...paginasVisiveis].sort((a, b) => a - b);
+    let paginaAnteriorExibida = 0;
+
+    paginasOrdenadas.forEach(i => {
+        if (paginaAnteriorExibida && i - paginaAnteriorExibida > 1) {
+            const reticencias = document.createElement("span");
+            reticencias.className = "pagination-ellipsis";
+            reticencias.textContent = "…";
+            reticencias.setAttribute("aria-hidden", "true");
+            container.appendChild(reticencias);
+        }
+
         const btn = document.createElement("button");
         btn.type = "button";
         btn.innerText = i;
@@ -5448,7 +5464,8 @@
             atualizarVisualizacaoRelatorio();
         };
         container.appendChild(btn);
-    }
+        paginaAnteriorExibida = i;
+    });
 
     criarBotaoSeta("chevron_right", "Próxima página", Math.min(totalPaginas, paginaAtual + 1), paginaAtual === totalPaginas);
     criarBotaoSeta("keyboard_double_arrow_right", "Última página", totalPaginas, paginaAtual === totalPaginas);
