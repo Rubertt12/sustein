@@ -5100,6 +5100,7 @@ body [data-kpi-id][hidden] {
 /* Espaçamento entre as abas do relatório e a barra de pesquisa */
 #panel-relatorio .report-tabs {
     margin-bottom: 16px;
+    gap: 12px;
 }
 #panel-relatorio .toolbar-row {
     margin-top: 0;
