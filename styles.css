@@ -5117,3 +5117,62 @@ body [data-kpi-id][hidden] {
     font-weight: 700;
     user-select: none;
 }
+
+/* Cabeçalho do relatório: alinhamento e indicadores de ordenação legíveis */
+#tabelaTrocas thead th,
+#tabelaTrocasMonitores thead th,
+#tabelaInventarioImportado thead th {
+    height: 50px;
+    padding: 14px 30px 14px 12px !important;
+    text-align: center !important;
+    vertical-align: middle !important;
+    line-height: 1.35;
+    position: relative;
+}
+
+#tabelaTrocas thead th::before,
+#tabelaTrocasMonitores thead th::before,
+#tabelaInventarioImportado thead th::before {
+    display: none !important;
+}
+
+#tabelaTrocas thead th::after,
+#tabelaTrocasMonitores thead th::after,
+#tabelaInventarioImportado thead th::after {
+    content: '↕';
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    position: absolute;
+    top: 50%;
+    right: 9px;
+    transform: translateY(-50%);
+    width: 14px;
+    height: 18px;
+    border: 0 !important;
+    color: var(--text-secondary);
+    font-family: Arial, sans-serif;
+    font-size: 15px;
+    font-weight: 700;
+    line-height: 1;
+}
+
+#tabelaTrocas thead th.sort-asc::after,
+#tabelaTrocasMonitores thead th.sort-asc::after {
+    content: '↑';
+    color: var(--text-primary);
+    font-size: 17px;
+}
+
+#tabelaTrocas thead th.sort-desc::after,
+#tabelaTrocasMonitores thead th.sort-desc::after {
+    content: '↓';
+    color: var(--text-primary);
+    font-size: 17px;
+}
+
+#tabelaTrocas thead th:not([onclick])::after,
+#tabelaTrocasMonitores thead th:not([onclick])::after,
+#tabelaInventarioImportado thead th::after {
+    content: none;
+}
