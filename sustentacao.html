@@ -263,8 +263,15 @@
                     <div class="card-title"><span class="material-symbols-rounded">search</span> 1. Buscar Ativo</div>
                     
                     <div class="search-box" style="position: relative;">
-                        <input type="text" id="busca" placeholder="Digite a PLACA VOKE ou SERIAL VOKE da máquina antiga" onkeydown="if(event.key === 'Enter') buscar(true)" oninput="buscar()" autocomplete="off">
+                        <input type="text" id="busca" placeholder="Digite nome, placa ou serial do ativo" onkeydown="if(event.key === 'Enter') buscar(true)" oninput="buscar()" autocomplete="off">
                         <button onclick="buscar(true)" id="searchDesktopBtn"><span class="material-symbols-rounded">search</span> Buscar</button>
+                        <button type="button" id="toggleBuscaLote" class="btn-busca-lote" onclick="alternarBuscaEmLote()">Busca em lote</button>
+                        <div id="painelBuscaLote" class="painel-busca-lote" hidden>
+                            <label for="termosBuscaLote">Cole os nomes, placas ou seriais separados por ponto e vírgula (;)</label>
+                            <textarea id="termosBuscaLote" rows="3" placeholder="João Silva; Maria Souza; Pedro Santos"></textarea>
+                            <button type="button" onclick="buscarEmLote()" id="executarBuscaLote"><span class="material-symbols-rounded">playlist_search</span> Buscar todos</button>
+                            <small id="resumoBuscaLote"></small>
+                        </div>
                     </div>
 
                     <div id="resultado" class="resultado">
@@ -3789,8 +3796,26 @@
         return termos.every(parte => textoAtivo.includes(parte));
     }
 
+    function alternarBuscaEmLote() {
+        const painel = document.getElementById('painelBuscaLote');
+        if (!painel) return;
+        painel.hidden = !painel.hidden;
+        if (!painel.hidden) document.getElementById('termosBuscaLote')?.focus();
+    }
+
+    function buscarEmLote() {
+        const texto = document.getElementById('termosBuscaLote')?.value || '';
+        const termos = texto.split(';').map(item => item.trim()).filter(Boolean);
+        if (!termos.length) {
+            showToast('Cole ao menos um nome, placa ou serial separado por ponto e vírgula.', 'warning');
+            return;
+        }
+        document.getElementById('busca').value = '';
+        buscar(true, termos);
+    }
+
     // --- BUSCA E EXIBIÇÃO ---
-    async function buscar(isExplicitSearch = false) {
+    async function buscar(isExplicitSearch = false, termosEmLote = null) {
         const searchBtn = document.getElementById('searchDesktopBtn');
         const originalIcon = searchBtn.innerHTML; // Store original icon/text
         searchBtn.disabled = true;
@@ -3827,11 +3852,22 @@
                 });
             } else if (!termo) {
                 resultados = await db.ativos.toArray();
+            } else if (Array.isArray(termosEmLote) && termosEmLote.length) {
+                const todosAtivos = await db.ativos.toArray();
+                resultados = todosAtivos.filter(item =>
+                    termosEmLote.some(buscaIndividual => ativoCorrespondeBuscaFlexivel(item, buscaIndividual))
+                );
+                const encontrados = resultados.length;
+                const resumo = document.getElementById('resumoBuscaLote');
+                if (resumo) resumo.textContent = encontrados
+                    ? encontrados + ' ativo(s) encontrado(s) para ' + termosEmLote.length + ' termo(s).'
+                    : 'Nenhum ativo encontrado para os termos informados.';
+                if (!encontrados) showToast('Nenhum ativo corresponde aos nomes informados.', 'warning');
             } else {
                 resultados = await db.ativos.filter(item => ativoCorrespondeBuscaFlexivel(item, termo)).toArray();
             }
 
-            if (resultados.length === 0 && termo && termo !== "DISPONIVEL" && isExplicitSearch) {
+            if (resultados.length === 0 && termo && termo !== "DISPONIVEL" && isExplicitSearch && !(Array.isArray(termosEmLote) && termosEmLote.length)) {
                 showModalAdicionarAtivoNaoEncontrado(termo);
                 return;
             }
