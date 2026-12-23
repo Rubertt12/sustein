@@ -6236,6 +6236,21 @@
             'Centro de Custo por Máquina'
         );
 
+        // Linha do tempo operacional: devoluções, entregas e demais eventos do ciclo de vida.
+        const linhasMovimentacoes = (Array.isArray(controleMaquinasPositivo) ? controleMaquinasPositivo : [])
+            .flatMap(m => (Array.isArray(m.historico) ? m.historico : []).map(h => [
+                h.tipo || '', m.modelo || m.maquinaPositivo || '', m.serialMaquina || '',
+                m.placaVoke || m.serialVoke || '', h.usuario || '', h.setor || '',
+                h.centroCusto || (h.tipo === 'DEVOLUCAO' ? '' : (m.centroCusto || '')),
+                h.dataHora || '', h.motivo || '', h.observacao || ''
+            ]))
+            .sort((a,b) => String(a[7]).localeCompare(String(b[7])));
+        criarAba(
+            ['Movimentação','Modelo','SN da máquina','Etiqueta','Colaborador','Setor','Centro de custo','Data','Motivo','Observação'],
+            linhasMovimentacoes,
+            'Movimentacoes Estoque'
+        );
+
         try {
             const savedOperationalConfig = await db.appState.get('operationalFileConfig');
             const exportFilename = 'Relatorio_Sustentacao.xlsx';
@@ -7808,7 +7823,7 @@ function sincronizarMaquinasPositivoDoHistorico() {
         if (ehPositivo) serialMaquina = snPositivo || serialMaquina;
         const placaVoke = ehPositivo ? '' : obter(t, ['placaVoke','PLACA VOKE','Placa Voke','placa']);
         const serialVoke = ehPositivo ? '' : obter(t, ['serialVoke','SERIAL VOKE','Serial Voke','serial']);
-        const modelo = ehEntregaEstoque ? 'Equipamento' : (modeloOrigem || (ehPositivo ? 'Positivo' : 'Modelo não informado'));
+        const modelo = modeloOrigem || (ehEntregaEstoque ? 'Modelo não informado' : (ehPositivo ? 'Positivo' : 'Modelo não informado'));
         const usuario = obter(t, ['usuario','Usuario','colaborador','nomeUsuario']);
         const setor = obter(t, ['setor','Setor','departamento']);
         const centroCustoRelatorio = obter(t, ['centroCusto','centro_custo','centro de custo','Centro de custo','CENTRO DE CUSTO','CC','centro custo']);
@@ -8287,17 +8302,31 @@ async function registrarDevolucaoPositivo() {
     const observacao=document.getElementById('devolucaoObservacao').value.trim();
     if(!data) return showToast('Informe a data da devolução.','warning');
     maquina.historico=maquina.historico||[];
-    maquina.historico.push({tipo:'DEVOLUCAO',usuario:maquina.usuarioAtual,setor:maquina.setor,dataHora:data,motivo,observacao});
+    const usuarioDevolucao=maquina.usuarioAtual||'';
+    const setorDevolucao=maquina.setor||'';
+    maquina.historico.push({tipo:'DEVOLUCAO',usuario:usuarioDevolucao,setor:setorDevolucao,centroCusto:maquina.centroCusto||'',dataHora:data,motivo,observacao});
     maquina.status='ESTOQUE_TI';
-    maquina.usuarioAnterior=maquina.usuarioAtual;
+    maquina.usuarioAnterior=usuarioDevolucao;
     maquina.usuarioAtual='';
     maquina.setor='';
+    maquina.centroCusto='';
     maquina.dataUltimaDevolucao=data;
+    // O centro de custo pertence à alocação anterior, não ao equipamento em estoque.
+    try {
+        const mapaCC=obterCentrosCustoIndividuaisPersistidos();
+        delete mapaCC[chavePersistenciaCentroCustoMaquina(maquina)];
+        if(maquina.chaveOrigem) delete mapaCC['ORIGEM:'+String(maquina.chaveOrigem)];
+        localStorage.setItem(CENTRO_CUSTO_MAQUINA_KEY,JSON.stringify(mapaCC));
+    } catch(e) { console.warn('Não foi possível limpar o centro de custo da alocação devolvida:',e); }
     salvarControleMaquinasPositivo();
     atualizarControleMaquinasPositivo();
     alternarListaMaquinasPositivo('estoque');
     document.getElementById('devolucaoObservacao').value='';
-    showToast('Devolução registrada. Máquina disponível no Estoque TI.','success');
+    atualizarVisualizacaoRelatorio();
+    await atualizarDashboard();
+    atualizarSeletorSetores();
+    const salvo=await autoSaveReport();
+    showToast(salvo?'Devolução registrada. Máquina disponível no Estoque TI e relatório atualizado.':'Devolução registrada localmente. Sincronize o relatório para gravar a movimentação.','success');
 }
 function entregarMaquinaEstoquePositivo() {
     const select=document.getElementById('estoqueMaquina');
