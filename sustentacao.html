@@ -4351,7 +4351,11 @@
             filtros.style.position = '';
             sugestoesUl.style.position = '';
             searchBox.append(filtros, sugestoesUl);
-            filtros.style.display = 'grid';
+
+            // Os filtros gerais só aparecem quando a busca está vazia.
+            // Ao digitar qualquer termo, mostramos diretamente os resultados correspondentes.
+            const termoDigitado = (document.getElementById('busca')?.value || '').trim();
+            filtros.style.display = termoDigitado ? 'none' : 'grid';
             sugestoesUl.style.display = 'block';
         }
     }
