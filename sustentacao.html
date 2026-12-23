@@ -2297,6 +2297,17 @@
         return true;
     }
 
+    function normalizarStatusMovimentacao(valor) {
+        return String(valor || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').trim().toUpperCase();
+    }
+
+    function ehEntregaDeMaquina(registro) {
+        if (!registro || typeof registro !== 'object') return false;
+        const status = normalizarStatusMovimentacao(registro.status || registro.situacao || registro.statusTroca || registro.resultado || '');
+        const tipo = normalizarStatusMovimentacao(registro.tipoRegistro || registro.tipo || '');
+        return status.includes('ENTREGA DE MAQUINA') || tipo === 'ENTREGA_ESTOQUE' || tipo === 'ENTREGA DE MAQUINA';
+    }
+
     async function atualizarDashboard() {
         // Atualiza os KPIs
         const registrosComputadoresDashboard = obterRegistrosComputadoresRelatorio().filter(t => {
@@ -2730,7 +2741,7 @@
     function obterEntregasMaquinasRelatorio() {
         return trocasRealizadas
             .map((item,index)=>({...item,__trocaIndex:index}))
-            .filter(item => String(item.status || '').normalize('NFD').replace(/[\\u0300-\\u036f]/g,'').toUpperCase().includes('ENTREGA DE MAQUINA'));
+            .filter(item => ehEntregaDeMaquina(item));
     }
 
     function atualizarTabelaEntregasMaquinas() {
@@ -5253,7 +5264,7 @@
         const end = endDate ? new Date(endDate) : null;
         if(end) end.setHours(23, 59, 59, 999);
 
-        const sourceArray = reportTabAtual === 'entregas' ? obterEntregasMaquinasRelatorio() : (reportTabAtual === 'computadores' ? obterRegistrosComputadoresRelatorio().filter(t => !String(t.status||'').normalize('NFD').replace(/[\\u0300-\\u036f]/g,'').toUpperCase().includes('ENTREGA DE MAQUINA')) : trocasMonitores);
+        const sourceArray = reportTabAtual === 'entregas' ? obterEntregasMaquinasRelatorio() : (reportTabAtual === 'computadores' ? obterRegistrosComputadoresRelatorio().filter(t => !ehEntregaDeMaquina(t)) : trocasMonitores);
 
         const dadosFiltrados = sourceArray.filter(t => {
             let textMatch;
@@ -6172,11 +6183,11 @@
         // Inclui o inventário importado na mesma aba do relatório, sem duplicar
         // equipamentos já registrados como troca. Importação não inventa data de troca.
         const inventarioParaRelatorio = await db.ativosImportados.toArray();
-        const linhasEntregas = trocasRealizadas.filter(t => String(t.status||'').normalize('NFD').replace(/[\\u0300-\\u036f]/g,'').toUpperCase().includes('ENTREGA DE MAQUINA')).map(t => [
+        const linhasEntregas = trocasRealizadas.filter(t => ehEntregaDeMaquina(t)).map(t => [
             t.usuario, t.modelo || t.modeloMaquina || t.maquinaPositivo || '', t.serialMaquina || t.maquinaPositivo || '',
             t.placaVoke || t.serialVoke || '', t.setor, obterCentroCustoPersistenteDaTroca(t), t.dataHora, 'ENTREGA DE MÁQUINA'
         ]);
-        const linhasComputadores = trocasRealizadas.filter(t => !String(t.status||'').normalize('NFD').replace(/[\\u0300-\\u036f]/g,'').toUpperCase().includes('ENTREGA DE MAQUINA')).map(t => [
+        const linhasComputadores = trocasRealizadas.filter(t => !ehEntregaDeMaquina(t)).map(t => [
             t.usuario, t.placaVoke, t.serialVoke, t.maquinaPositivo, t.serialMaquina || '', t.setor,
             t.status || 'TROCA EFETUADA', t.dataHora, obterCentroCustoPersistenteDaTroca(t)
         ]);
