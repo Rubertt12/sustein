@@ -4187,39 +4187,35 @@
                 </button>`;
             searchBox.appendChild(filtros);
             filtros.querySelectorAll('[data-status-filter]').forEach(button => {
-                button.addEventListener('click', () => {
-                    const filtro = button.dataset.statusFilter;
-                    if (filtro === 'agendado') {
-                        const combinados = [...listaAtivos];
-                        filaAgendamento.forEach(agendado => {
-                            const placa = String(agendado[vokeKeys.placa] || '').trim().toUpperCase();
-                            const serial = String(agendado[vokeKeys.serial] || '').trim().toUpperCase();
-                            const existe = combinados.some(item =>
-                                (placa && placa !== 'S/N' && String(item[vokeKeys.placa] || '').trim().toUpperCase() === placa) ||
-                                (serial && serial !== 'S/N' && String(item[vokeKeys.serial] || '').trim().toUpperCase() === serial)
-                            );
-                            if (!existe) combinados.push(agendado);
-                        });
-                        exibirListaSugestoesAtivos(combinados, modoLote);
-                        sugestoesUl.dataset.statusFilter = 'agendado';
-                        filtros.querySelectorAll('[data-status-filter]').forEach(item => {
-                            const ativo = item.dataset.statusFilter === 'agendado';
-                            item.classList.toggle('active', ativo);
-                            item.setAttribute('aria-pressed', String(ativo));
-                        });
-                        aplicarFiltroStatusSugestoesAtivos(sugestoesUl);
-                        return;
-                    }
-                    filtros.querySelectorAll('[data-status-filter]').forEach(item => {
-                        const ativo = item === button;
+                button.setAttribute('aria-pressed', String(button.dataset.statusFilter === 'todos'));
+            });
+        }
+        filtros.querySelectorAll('[data-status-filter]').forEach(button => {
+            button.onclick = () => {
+                const filtro = button.dataset.statusFilter;
+                if (filtro === 'agendado') {
+                    // Mostra exclusivamente quem está na fila, mesmo que não faça parte da busca atual.
+                    exibirListaSugestoesAtivos([...filaAgendamento], modoLote);
+                    const filtrosAtualizados = document.getElementById('filtrosStatusBuscaAtivos');
+                    const listaAtualizada = document.getElementById('sugestoesBuscaAtivos');
+                    if (listaAtualizada) listaAtualizada.dataset.statusFilter = 'agendado';
+                    filtrosAtualizados?.querySelectorAll('[data-status-filter]').forEach(item => {
+                        const ativo = item.dataset.statusFilter === 'agendado';
                         item.classList.toggle('active', ativo);
                         item.setAttribute('aria-pressed', String(ativo));
                     });
-                    sugestoesUl.dataset.statusFilter = filtro;
-                    aplicarFiltroStatusSugestoesAtivos(sugestoesUl);
+                    if (listaAtualizada) aplicarFiltroStatusSugestoesAtivos(listaAtualizada);
+                    return;
+                }
+                filtros.querySelectorAll('[data-status-filter]').forEach(item => {
+                    const ativo = item === button;
+                    item.classList.toggle('active', ativo);
+                    item.setAttribute('aria-pressed', String(ativo));
                 });
-                button.setAttribute('aria-pressed', String(button.dataset.statusFilter === 'todos'));
-            });
+                sugestoesUl.dataset.statusFilter = filtro;
+                aplicarFiltroStatusSugestoesAtivos(sugestoesUl);
+            };
+        });
         }
 
         sugestoesUl.innerHTML = '';
