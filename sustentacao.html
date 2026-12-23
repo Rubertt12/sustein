@@ -444,7 +444,7 @@
             <div id="relatorioContainerEntregas" class="report-body" style="display:none;">
                 <div class="table-container">
                     <table id="tabelaEntregasMaquinas">
-                        <thead><tr><th>Usuário</th><th>Modelo</th><th>SN da máquina</th><th>Etiqueta</th><th>Setor</th><th>Centro de custo</th><th>Data da entrega</th><th>Status</th></tr></thead>
+                        <thead><tr><th>Usuário</th><th>Modelo</th><th>SN da máquina</th><th>Etiqueta</th><th>Setor</th><th>Centro de custo</th><th>Data da entrega</th><th>Status</th><th>Ações</th></tr></thead>
                         <tbody></tbody>
                     </table>
                 </div>
@@ -2753,6 +2753,7 @@
         vazio.style.display=total?'none':'flex';
         itens.forEach(t=>{
             const row=document.createElement('tr');
+            const idx=Number.isInteger(t.__trocaIndex)?t.__trocaIndex:trocasRealizadas.indexOf(t);
             row.innerHTML='<td><b>'+escaparHtmlImportacao(t.usuario||'-')+'</b></td>'+
                 '<td>'+escaparHtmlImportacao(t.modelo||t.modeloMaquina||t.maquinaPositivo||'-')+'</td>'+
                 '<td>'+escaparHtmlImportacao(t.serialMaquina||t.maquinaPositivo||'-')+'</td>'+
@@ -2760,10 +2761,68 @@
                 '<td>'+escaparHtmlImportacao(t.setor||'-')+'</td>'+
                 '<td>'+escaparHtmlImportacao(t.centroCusto||'-')+'</td>'+
                 '<td>'+escaparHtmlImportacao(t.dataHora||'-')+'</td>'+
-                '<td>'+getStatusBadge('ENTREGA DE MÁQUINA')+'</td>';
+                '<td>'+getStatusBadge('ENTREGA DE MÁQUINA')+'</td>'+
+                '<td class="action-buttons"><button class="btn-icon btn-editar" onclick="editarEntregaMaquina('+idx+')" title="Editar entrega"><span class="material-symbols-rounded">edit</span></button>'+
+                '<button class="btn-icon btn-remover" onclick="excluirEntregaMaquina('+idx+')" title="Excluir entrega"><span class="material-symbols-rounded">delete</span></button></td>';
             tbody.appendChild(row);
         });
         renderizarPaginacao(total);
+    }
+
+    function localizarMaquinaDaEntrega(entrega) {
+        const normalizar = v => normalizarIdentificadorImportacao(v || '');
+        const ids = [entrega.serialMaquina, entrega.placaVoke, entrega.serialVoke, entrega.maquinaPositivo].map(normalizar).filter(Boolean);
+        return (Array.isArray(controleMaquinasPositivo) ? controleMaquinasPositivo : []).find(m => {
+            const mids = [m.serialMaquina, m.placaVoke, m.serialVoke].map(normalizar).filter(Boolean);
+            return ids.some(id => mids.includes(id));
+        }) || null;
+    }
+
+    function editarEntregaMaquina(index) {
+        const entrega = trocasRealizadas[index];
+        if (!entrega || !ehEntregaDeMaquina(entrega)) return showToast('Entrega não encontrada.', 'error');
+        const modal = document.createElement('div');
+        modal.className = 'machine-dialog-backdrop';
+        modal.id = 'modalEditarEntregaMaquina';
+        const campo = (id,label,value,type='text') => '<div class="machine-field"><label for="'+id+'">'+label+'</label><input id="'+id+'" type="'+type+'" value="'+escaparControlePositivo(value||'')+'"></div>';
+        modal.innerHTML='<section class="machine-dialog" role="dialog" aria-modal="true"><header class="machine-dialog-top"><div class="machine-dialog-icon edit"><span class="material-symbols-rounded">edit</span></div><div class="machine-dialog-heading"><span class="machine-dialog-eyebrow">ESTOQUE TI</span><h3>Editar entrega de máquina</h3><p>Os dados do equipamento são preservados conforme o cadastro do estoque.</p></div><button type="button" class="machine-dialog-close" data-close><span class="material-symbols-rounded">close</span></button></header><div class="machine-form-section"><div class="machine-form-grid">'+
+            campo('edEntregaUsuario','Usuário',entrega.usuario)+campo('edEntregaSetor','Setor',entrega.setor)+campo('edEntregaCC','Centro de custo',entrega.centroCusto)+campo('edEntregaData','Data da entrega',entrega.dataHora,'date')+
+            '</div></div><footer class="machine-dialog-actions"><button type="button" class="machine-btn machine-btn-quiet" data-close>Cancelar</button><button type="button" class="machine-btn machine-btn-primary" data-save>Salvar alterações</button></footer></section>';
+        document.body.appendChild(modal);
+        const fechar=()=>modal.remove();
+        modal.querySelectorAll('[data-close]').forEach(b=>b.addEventListener('click',fechar));
+        modal.addEventListener('click',e=>{if(e.target===modal)fechar();});
+        modal.querySelector('[data-save]').addEventListener('click',async()=>{
+            const usuario=modal.querySelector('#edEntregaUsuario').value.trim().toLocaleUpperCase('pt-BR');
+            const setor=modal.querySelector('#edEntregaSetor').value.trim().toLocaleUpperCase('pt-BR');
+            const centro=modal.querySelector('#edEntregaCC').value.trim().toLocaleUpperCase('pt-BR');
+            const data=modal.querySelector('#edEntregaData').value;
+            if(!usuario||!setor||!centro||!data) return showToast('Preencha usuário, setor, centro de custo e data.','warning');
+            entrega.usuario=usuario; entrega.setor=setor; entrega.centroCusto=centro; entrega.dataHora=data;
+            const maquina=localizarMaquinaDaEntrega(entrega);
+            if(maquina){maquina.usuarioAtual=usuario;maquina.setor=setor;maquina.centroCusto=centro;
+                const h=(maquina.historico||[]).find(x=>normalizarStatusMovimentacao(x.tipo)==='ENTREGA DE MAQUINA' && normalizarIdentificadorImportacao(x.usuario)===normalizarIdentificadorImportacao(usuario));
+                if(h){h.usuario=usuario;h.setor=setor;h.dataHora=data;h.observacao='Entrega atualizada. Centro de custo: '+centro+'.';}
+                salvarControleMaquinasPositivo();
+            }
+            salvarTudo();fechar();atualizarVisualizacaoRelatorio();await atualizarDashboard();
+            const ok=await autoSaveReport();showToast(ok?'Entrega atualizada.':'Entrega atualizada localmente; sincronize o relatório.','success');
+        });
+    }
+
+    async function excluirEntregaMaquina(index) {
+        const entrega=trocasRealizadas[index];
+        if(!entrega||!ehEntregaDeMaquina(entrega)) return showToast('Entrega não encontrada.','error');
+        if(!confirm('Excluir esta entrega? A máquina vinculada voltará para o Estoque TI.')) return;
+        const maquina=localizarMaquinaDaEntrega(entrega);
+        if(maquina){
+            maquina.status='ESTOQUE_TI';maquina.usuarioAtual='';maquina.setor='';maquina.centroCusto='';
+            maquina.historico=(maquina.historico||[]).filter(h=>!(normalizarStatusMovimentacao(h.tipo)==='ENTREGA DE MAQUINA' && normalizarIdentificadorImportacao(h.usuario)===normalizarIdentificadorImportacao(entrega.usuario) && String(h.dataHora||'')===String(entrega.dataHora||'')));
+            salvarControleMaquinasPositivo();
+        }
+        trocasRealizadas.splice(index,1);salvarTudo();atualizarControleMaquinasPositivo();
+        atualizarVisualizacaoRelatorio();await atualizarDashboard();
+        const ok=await autoSaveReport();showToast(ok?'Entrega excluída e máquina devolvida ao Estoque TI.':'Entrega excluída localmente e máquina devolvida ao Estoque TI. Sincronize o relatório.','success');
     }
 
     // --- RECOLHER / EXPANDIR CARDS INDIVIDUAIS DA DASHBOARD ---
