@@ -594,6 +594,7 @@
                     <option value="DELL">Dell</option>
                     <option value="LENOVO">Lenovo</option>
                 </select>
+                <button type="button" id="btnExcluirTodoEstoque" class="ms-btn ms-btn-danger estoque-bulk-delete" onclick="confirmarExclusaoTodoEstoque()" style="display:none;"><span class="material-symbols-rounded">delete_sweep</span> Excluir todo o estoque</button>
             </div>
             <div class="table-container" style="overflow-x:auto;">
                 <table id="tabelaControlePositivo" style="width:100%;">
@@ -7534,6 +7535,50 @@ function excluirMaquinaDaListaControle(idOuRegistro) {
     });
     modal.querySelector('[data-cancelar]').focus();
 }
+function confirmarExclusaoTodoEstoque() {
+    const estoque = controleMaquinasPositivo.filter(m => m.status === 'ESTOQUE_TI' && !maquinaEstaExcluidaRelatorio(m));
+    if (!estoque.length) {
+        showToast('Não há máquinas no Estoque TI para excluir.','info');
+        return;
+    }
+    document.getElementById('modalExcluirTodoEstoque')?.remove();
+    const modal = document.createElement('div');
+    modal.id = 'modalExcluirTodoEstoque';
+    modal.className = 'machine-dialog-backdrop';
+    modal.innerHTML = '<section class="machine-dialog machine-dialog-danger" role="dialog" aria-modal="true" aria-labelledby="tituloExcluirTodoEstoque">'+
+        '<div class="machine-dialog-icon danger"><span class="material-symbols-rounded">delete_sweep</span></div>'+
+        '<div class="machine-dialog-heading"><span class="machine-dialog-eyebrow">LIMPEZA DO ESTOQUE TI</span><h3 id="tituloExcluirTodoEstoque">Excluir todo o estoque?</h3><p>Serão removidas <strong>'+estoque.length+'</strong> máquinas da lista operacional do Estoque TI.</p></div>'+
+        '<div class="machine-dialog-note"><span class="material-symbols-rounded">info</span><span>Os registros e movimentações anteriores serão preservados no histórico. Esta ação não apaga o relatório original.</span></div>'+
+        '<div class="machine-dialog-actions"><button type="button" class="machine-btn machine-btn-quiet" data-cancelar>Cancelar</button><button type="button" class="machine-btn machine-btn-danger" data-confirmar><span class="material-symbols-rounded">delete_forever</span> Excluir todas</button></div>'+
+        '</section>';
+    document.body.appendChild(modal);
+    const fechar=()=>modal.remove();
+    modal.querySelector('[data-cancelar]').addEventListener('click',fechar);
+    modal.addEventListener('click',e=>{if(e.target===modal)fechar();});
+    modal.querySelector('[data-confirmar]').addEventListener('click',()=>{
+        const agora=new Date().toISOString().slice(0,10);
+        estoque.forEach(maquina=>{
+            maquina.excluidaDaLista=true;
+            maquina.historico=maquina.historico||[];
+            maquina.historico.push({tipo:'REMOVIDA_DA_LISTA',usuario:maquina.usuarioAtual||'',setor:maquina.setor||'',dataHora:agora,observacao:'Removida em lote da lista operacional do Estoque TI; histórico e relatório original preservados.'});
+            if(maquina.chaveOrigem){
+                try{
+                    const salvas=JSON.parse(localStorage.getItem('susteinMaquinasExcluidasOrigem_v1')||'[]');
+                    const lista=Array.isArray(salvas)?salvas:[];
+                    const chave=String(maquina.chaveOrigem);
+                    if(!lista.includes(chave))lista.push(chave);
+                    localStorage.setItem('susteinMaquinasExcluidasOrigem_v1',JSON.stringify(lista));
+                }catch(e){console.error('Falha ao persistir exclusão em lote:',e);}
+            }
+        });
+        salvarControleMaquinasPositivo();
+        fechar();
+        paginasControlePositivo.estoque=1;
+        atualizarControleMaquinasPositivo();
+        showToast(estoque.length+' máquina(s) removida(s) do Estoque TI. Histórico preservado.','success');
+    });
+    modal.querySelector('[data-cancelar]').focus();
+}
 function salvarControleMaquinasPositivo() {
     try { localStorage.setItem(POSITIVO_LIFECYCLE_KEY, JSON.stringify(controleMaquinasPositivo)); }
     catch(e) { console.error('Falha ao salvar controle de máquinas Positivo:',e); showToast('Não foi possível salvar o controle de máquinas neste navegador.','error'); }
@@ -7872,6 +7917,8 @@ function renderizarListaControlePositivo() {
             return 'OUTROS';
         };
         const lista=controleMaquinasPositivo.filter(m=>m.status===status && !maquinaEstaExcluidaRelatorio(m) && correspondeBuscaMaquina(m) && (fabricanteSelecionado==='TODAS' || identificarFabricante(m)===fabricanteSelecionado));
+        const btnExcluirTodoEstoque=document.getElementById('btnExcluirTodoEstoque');
+        if(btnExcluirTodoEstoque) btnExcluirTodoEstoque.style.display=abaControlePositivoAtual==='estoque' && controleMaquinasPositivo.some(m=>m.status==='ESTOQUE_TI' && !maquinaEstaExcluidaRelatorio(m))?'inline-flex':'none';
         const chavePagina = abaControlePositivoAtual === 'estoque' ? 'estoque' : 'uso';
         const totalPaginas = Math.max(1, Math.ceil(lista.length / PAGINACAO_MAQUINAS_POR_PAGINA));
         paginasControlePositivo[chavePagina] = Math.min(Math.max(1, paginasControlePositivo[chavePagina] || 1), totalPaginas);
