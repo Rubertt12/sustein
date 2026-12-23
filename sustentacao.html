@@ -6579,8 +6579,8 @@
     async function exportarExcel() {
         const wb = XLSX.utils.book_new();
 
-        // 1. Aba de Trocas de Computadores
-        const dadosExportTrocas = trocasRealizadas.map(t => ({
+        // Entregas originadas do Estoque TI ficam sempre em aba própria.
+        const dadosExportTrocas = trocasRealizadas.filter(t => !ehEntregaDeMaquina(t)).map(t => ({
             "Usuário": t.usuario,
             "Placa Voke": t.placaVoke,
             "Serial Voke": t.serialVoke,
@@ -6592,6 +6592,20 @@
         if (dadosExportTrocas.length > 0) {
             const wsTrocas = XLSX.utils.json_to_sheet(dadosExportTrocas);
             XLSX.utils.book_append_sheet(wb, wsTrocas, "Trocas Computadores");
+        }
+        const dadosExportEntregas = trocasRealizadas.filter(t => ehEntregaDeMaquina(t)).map(t => ({
+            "Usuário": t.usuario,
+            "Modelo": t.modelo || t.modeloMaquina || t.maquinaPositivo || '',
+            "SN da máquina": t.serialMaquina || t.maquinaPositivo || '',
+            "Etiqueta": t.placaVoke || t.serialVoke || '',
+            "Setor": t.setor || '',
+            "Centro de custo": t.centroCusto || '',
+            "Data da entrega": t.dataHora || '',
+            "Status": "ENTREGA DE MÁQUINA"
+        }));
+        if (dadosExportEntregas.length > 0) {
+            const wsEntregas = XLSX.utils.json_to_sheet(dadosExportEntregas);
+            XLSX.utils.book_append_sheet(wb, wsEntregas, "Entregas Maquinas");
         }
 
         // 2. Aba da Fila de Agendamento de Computadores
