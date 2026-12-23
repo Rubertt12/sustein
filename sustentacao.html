@@ -4135,7 +4135,7 @@
         }
     }
 
-    function exibirListaSugestoesAtivos(listaAtivos, modoLote = false) {
+    function exibirListaSugestoesAtivos(listaAtivos, modoLote = false, filtroInicial = 'todos') {
         const searchBox = document.querySelector('#panel-registrar-troca .search-box');
         if (!searchBox) return;
 
@@ -4193,6 +4193,10 @@
         filtros.querySelectorAll('[data-status-filter]').forEach(button => {
             button.onclick = () => {
                 const filtro = button.dataset.statusFilter;
+                if (filtro === 'agendado') {
+                    exibirListaSugestoesAtivos([...filaAgendamento], modoLote, 'agendado');
+                    return;
+                }
                 filtros.querySelectorAll('[data-status-filter]').forEach(item => {
                     const ativo = item === button;
                     item.classList.toggle('active', ativo);
@@ -4311,10 +4315,10 @@
         filtros.querySelector('[data-status-count="trocado"]').textContent = totalTrocados;
         filtros.querySelector('[data-status-count="agendado"]').textContent = totalAgendados;
 
-        // Ao fazer uma nova busca, inicia mostrando os equipamentos disponíveis.
-        sugestoesUl.dataset.statusFilter = 'todos';
+        // Busca normal inicia em Todos; clique em Agendados preserva o filtro.
+        sugestoesUl.dataset.statusFilter = filtroInicial;
         filtros.querySelectorAll('[data-status-filter]').forEach(button => {
-            const ativo = button.dataset.statusFilter === 'todos';
+            const ativo = button.dataset.statusFilter === filtroInicial;
             button.classList.toggle('active', ativo);
             button.setAttribute('aria-pressed', String(ativo));
         });
@@ -8791,6 +8795,30 @@ document.addEventListener('DOMContentLoaded', () => {
 @media(max-width:560px){.lifecycle-card-heading{align-items:flex-start}.lifecycle-card-toggle{padding:6px 9px!important}}
 @media(prefers-reduced-motion:reduce){.lifecycle-card-content{transition:none}}
 </style>
+
+<style id="sustein-responsive-global">
+*,*::before,*::after{box-sizing:border-box}
+html,body{max-width:100%;overflow-x:hidden}
+img,svg,canvas,video{max-width:100%;height:auto}
+input,select,textarea,button{max-width:100%;font:inherit}
+.card,.ms-panel,.main-layout,.report-layout,.form-grid,.search-box,.table-responsive{min-width:0}
+.main-layout{display:grid;grid-template-columns:minmax(0,1.55fr) minmax(280px,1fr);gap:18px}
+.col-esquerda,.col-direita{min-width:0;width:100%}
+.search-box{display:flex;flex-wrap:wrap;gap:10px}
+.search-box input{flex:1 1 220px;min-width:0}
+.search-box button{flex:0 0 auto}
+.asset-search-status-filters{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;width:100%}
+.asset-status-filter{min-width:0;white-space:normal}
+.fila-lista,.suggestions-list{min-width:0;max-width:100%}
+.fila-item,.asset-batch-item{min-width:0;flex-wrap:wrap;gap:10px}
+.fila-user-info,.asset-batch-item-info{min-width:0;overflow-wrap:anywhere}
+table{max-width:100%}
+.table-responsive,.table-container,.report-table-container{width:100%;overflow-x:auto;-webkit-overflow-scrolling:touch}
+@media(max-width:900px){.main-layout{grid-template-columns:minmax(0,1fr)}.col-esquerda,.col-direita{width:100%}.queue-card{min-height:0!important}.report-layout{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:600px){body{font-size:14px}.card{padding:14px!important;border-radius:14px}.card-title{font-size:15px;flex-wrap:wrap;gap:8px}.main-layout{display:grid;grid-template-columns:minmax(0,1fr);gap:12px}.form-grid,.machine-form-grid{grid-template-columns:minmax(0,1fr)!important}.search-box{display:grid;grid-template-columns:minmax(0,1fr);gap:8px}.search-box input,.search-box button{width:100%;min-width:0}.asset-search-status-filters{grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}.asset-status-filter{padding:9px 6px;font-size:12px}.fila-item{align-items:flex-start}.fila-item .btn-remover{margin-left:auto}.action-container,.machine-dialog-actions{display:flex;flex-wrap:wrap;gap:8px}.action-container button,.machine-dialog-actions button{width:100%}.machine-dialog{padding:16px;border-radius:16px}.machine-dialog-heading h3{font-size:19px}.report-header,.report-toolbar{flex-wrap:wrap}.pagination,.machine-pagination-controls{flex-wrap:wrap;justify-content:center}}
+@media(max-width:380px){.asset-search-status-filters{grid-template-columns:minmax(0,1fr)}.card{padding:11px!important}}
+</style>
+
 </body>
 </html>
 <style id="sustein-centered-inventory-tables">
