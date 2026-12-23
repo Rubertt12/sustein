@@ -316,7 +316,7 @@
             </div>
 
             <div class="col-direita">
-                <div class="card queue-card" style="min-height: 500px;">
+                <div class="card queue-card" id="cardFilaAgendamento">
                     <div class="queue-card-heading">
                         <div class="card-title"><span class="material-symbols-rounded">schedule</span> Fila de Agendamento (Clique p/ Chamar)</div>
                         <button type="button" class="ms-btn ms-btn-sm ms-btn-secondary" id="toggleFilaAgendamento" onclick="alternarPainelFilaAgendamento()" aria-expanded="true" aria-controls="filaAgendamentoContent" title="Recolher ou expandir fila"><span class="material-symbols-rounded" id="iconeToggleFilaAgendamento">expand_less</span><span id="textoToggleFilaAgendamento">Recolher</span></button>
@@ -4192,6 +4192,27 @@
             filtros.querySelectorAll('[data-status-filter]').forEach(button => {
                 button.addEventListener('click', () => {
                     const filtro = button.dataset.statusFilter;
+                    if (filtro === 'agendado') {
+                        const combinados = [...listaAtivos];
+                        filaAgendamento.forEach(agendado => {
+                            const placa = String(agendado[vokeKeys.placa] || '').trim().toUpperCase();
+                            const serial = String(agendado[vokeKeys.serial] || '').trim().toUpperCase();
+                            const existe = combinados.some(item =>
+                                (placa && placa !== 'S/N' && String(item[vokeKeys.placa] || '').trim().toUpperCase() === placa) ||
+                                (serial && serial !== 'S/N' && String(item[vokeKeys.serial] || '').trim().toUpperCase() === serial)
+                            );
+                            if (!existe) combinados.push(agendado);
+                        });
+                        exibirListaSugestoesAtivos(combinados, modoLote);
+                        sugestoesUl.dataset.statusFilter = 'agendado';
+                        filtros.querySelectorAll('[data-status-filter]').forEach(item => {
+                            const ativo = item.dataset.statusFilter === 'agendado';
+                            item.classList.toggle('active', ativo);
+                            item.setAttribute('aria-pressed', String(ativo));
+                        });
+                        aplicarFiltroStatusSugestoesAtivos(sugestoesUl);
+                        return;
+                    }
                     filtros.querySelectorAll('[data-status-filter]').forEach(item => {
                         const ativo = item === button;
                         item.classList.toggle('active', ativo);
@@ -4810,9 +4831,11 @@
 
     function alternarPainelFilaAgendamento(forcarEstado) {
         const conteudo=document.getElementById('filaAgendamentoContent'),botao=document.getElementById('toggleFilaAgendamento');
-        if(!conteudo||!botao)return;
-        const recolher=typeof forcarEstado==='boolean'?!forcarEstado:!conteudo.hidden;
-        conteudo.hidden=recolher;botao.setAttribute('aria-expanded',String(!recolher));
+        const card=document.getElementById('cardFilaAgendamento');
+        if(!conteudo||!botao||!card)return;
+        const recolher=typeof forcarEstado==='boolean'?!forcarEstado:!card.classList.contains('is-collapsed');
+        conteudo.hidden=recolher;card.classList.toggle('is-collapsed',recolher);
+        botao.setAttribute('aria-expanded',String(!recolher));
         const texto=document.getElementById('textoToggleFilaAgendamento'),icone=document.getElementById('iconeToggleFilaAgendamento');
         if(texto)texto.textContent=recolher?'Expandir':'Recolher';if(icone)icone.textContent=recolher?'expand_more':'expand_less';
         try{localStorage.setItem('susteinFilaAgendamentoRecolhida_v1',recolher?'1':'0');}catch(e){}
@@ -8730,6 +8753,9 @@ document.addEventListener('DOMContentLoaded', () => {
 .pagination-arrow:disabled{opacity:.35;cursor:not-allowed}
 #paginacaoTrocas .pagination-arrow{width:36px;height:36px}
 @media(max-width:560px){.machine-pagination-controls{gap:4px!important}.pagination-arrow{min-width:34px;min-height:34px}}
+    #cardFilaAgendamento.queue-card { min-height: 0 !important; }
+    #cardFilaAgendamento.is-collapsed { min-height: 0 !important; }
+    #cardFilaAgendamento.is-collapsed .queue-card-heading { margin-bottom: 0; }
 </style>
 <style id="machine-dialog-polish">
 .machine-row-actions{display:flex;align-items:center;justify-content:center;gap:8px;min-width:84px}
