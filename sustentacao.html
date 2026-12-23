@@ -274,8 +274,6 @@
                         </div>
                     </div>
 
-                    <section id="resultadosBuscaNaFila" class="queue-search-results" hidden aria-live="polite"></section>
-
                     <div id="resultado" class="resultado">
                         <div class="item"><span class="label">MÁQUINA LOCALIZADA:</span></div>
                         <div class="item"><span class="label">USUÁRIO:</span> <span id="res_usuario"></span></div>
@@ -4095,8 +4093,6 @@
                 return;
             }
             exibirListaSugestoesAtivos(resultados, Array.isArray(termosEmLote) && termosEmLote.length > 0);
-            if (isExplicitSearch) renderizarResultadosBuscaNaFila(resultados);
-            else ocultarResultadosBuscaNaFila();
         } finally {
             searchBtn.disabled = false;
             searchBtn.innerHTML = originalIcon;
@@ -4842,28 +4838,6 @@
         try{localStorage.setItem('susteinFilaAgendamentoRecolhida_v1',recolher?'1':'0');}catch(e){}
     }
     function inicializarPainelFilaAgendamento(){try{if(localStorage.getItem('susteinFilaAgendamentoRecolhida_v1')==='1')alternarPainelFilaAgendamento(false);}catch(e){}}
-    function ocultarResultadosBuscaNaFila(){const painel=document.getElementById('resultadosBuscaNaFila');if(painel){painel.hidden=true;painel.innerHTML='';}}
-    function renderizarResultadosBuscaNaFila(lista){
-        const painel=document.getElementById('resultadosBuscaNaFila');if(!painel)return;
-        painel.hidden=false; painel.innerHTML='';
-        const cab=document.createElement('div');cab.className='queue-search-heading';
-        const titulo=document.createElement('strong');titulo.textContent='Resultados encontrados';
-        const total=document.createElement('span');total.textContent=lista.length+' ativo(s)';
-        cab.append(titulo,total);painel.appendChild(cab);
-        if(!lista.length){const vazio=document.createElement('p');vazio.className='queue-search-empty';vazio.textContent='Nenhum ativo encontrado.';painel.appendChild(vazio);return;}
-        lista.forEach((ativo,index)=>{
-            const usuario=ativo[vokeKeys.usuario]||'Usuário não informado',placa=ativo[vokeKeys.placa]||'S/N',serial=ativo[vokeKeys.serial]||'S/N';
-            const agendado=filaAgendamento.some(q=>(String(q[vokeKeys.placa]||'').toUpperCase()===String(placa).toUpperCase()&&placa!=='S/N')||(String(q[vokeKeys.serial]||'').toUpperCase()===String(serial).toUpperCase()&&serial!=='S/N'));
-            const trocado=trocasRealizadas.some(t=>(String(t.placaVoke||'').toUpperCase()===String(placa).toUpperCase()&&placa!=='S/N')||(String(t.serialVoke||'').toUpperCase()===String(serial).toUpperCase()&&serial!=='S/N'));
-            const item=document.createElement('button');item.type='button';item.className='queue-search-result';
-            const info=document.createElement('span');info.className='queue-search-result-info';
-            const nome=document.createElement('strong');nome.textContent=usuario;
-            const ids=document.createElement('small');ids.textContent='SN: '+serial+' · Etiqueta: '+placa;
-            const status=document.createElement('span');status.className='suggestion-status-badge';status.textContent=trocado?'JÁ TROCADO':agendado?'AGENDADO':'DISPONÍVEL';
-            info.append(nome,ids);item.append(pos,info,status);item.addEventListener('click',()=>selecionarAtivoEncontrado(ativo));painel.appendChild(item);
-        });
-    }
-
     inicializarPainelFilaAgendamento();
 
     function atualizarFilaVisual() {
@@ -8893,14 +8867,6 @@ document.addEventListener('DOMContentLoaded', () => {
 <style id="sustein-queue-collapse-search">
 .queue-card-heading{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-bottom:10px}
 .queue-card-heading .card-title{margin:0;flex:1}
-.queue-search-results{margin:0 0 14px;padding:12px;border:1px solid var(--border-color,rgba(148,163,184,.25));border-radius:12px;background:var(--card-bg,transparent)}
-.queue-search-heading{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:9px;font-size:13px}
-.queue-search-heading span,.queue-search-result small,.queue-search-empty{color:var(--text-secondary,#64748b);font-size:11px}
-.queue-search-result{width:100%;display:flex;align-items:center;gap:9px;text-align:left;padding:10px;border:1px solid var(--border-color,rgba(148,163,184,.2));border-radius:9px;background:transparent;color:inherit;cursor:pointer;margin-top:7px}
-.queue-search-result:hover{background:var(--hover-bg,rgba(148,163,184,.08))}
-.queue-search-result-info{display:flex;flex:1;min-width:0;flex-direction:column;gap:3px}
-.queue-search-result-info strong,.queue-search-result-info small{overflow-wrap:anywhere}
-.queue-search-result .suggestion-status-badge{white-space:nowrap}
-#filaAgendamentoContent[hidden],#resultadosBuscaNaFila[hidden]{display:none!important}
-@media(max-width:700px){.queue-card-heading{align-items:flex-start}.queue-card-heading .card-title{width:100%}.queue-search-result{flex-wrap:wrap}}
+#filaAgendamentoContent[hidden]{display:none!important}
+@media(max-width:700px){.queue-card-heading{align-items:flex-start}.queue-card-heading .card-title{width:100%}}
 </style>
