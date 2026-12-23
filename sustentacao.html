@@ -4231,16 +4231,19 @@
             );
 
             let statusClass, statusText, statusFiltro;
-            if (isExchanged) {
-                statusClass = 'trocado';
-                statusText = 'JÁ TROCADO';
-                statusFiltro = 'trocado';
-                totalTrocados++;
-            } else if (isInQueue) {
+            // Quando o usuário abre o filtro Agendados, a própria fila é a fonte
+            // dos resultados. Não reclassificar esses registros por cruzamentos
+            // com trocas ou por diferenças nos identificadores da planilha.
+            if (filtroInicial === 'agendado' || isInQueue) {
                 statusClass = 'agendado';
                 statusText = 'AGENDADO';
                 statusFiltro = 'agendado';
                 totalAgendados++;
+            } else if (isExchanged) {
+                statusClass = 'trocado';
+                statusText = 'JÁ TROCADO';
+                statusFiltro = 'trocado';
+                totalTrocados++;
             } else {
                 statusClass = 'disponivel';
                 statusText = 'DISPONÍVEL';
