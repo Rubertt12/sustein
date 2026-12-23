@@ -4079,7 +4079,9 @@
                     selecionarAtivoEncontrado(ativo);
                     abrirModalHorario();
                 });
-                li.appendChild(botaoAgendar);
+                const areaAcoesLote = li.querySelector('.asset-batch-item-actions');
+                if (areaAcoesLote) areaAcoesLote.appendChild(botaoAgendar);
+                else li.appendChild(botaoAgendar);
             }
             sugestoesUl.appendChild(li);
         });
