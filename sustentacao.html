@@ -274,6 +274,8 @@
                         </div>
                     </div>
 
+                    <section id="resultadosBuscaNaFila" class="queue-search-results" hidden aria-live="polite"></section>
+
                     <div id="resultado" class="resultado">
                         <div class="item"><span class="label">MÁQUINA LOCALIZADA:</span></div>
                         <div class="item"><span class="label">USUÁRIO:</span> <span id="res_usuario"></span></div>
@@ -322,7 +324,6 @@
                         <button type="button" class="ms-btn ms-btn-sm ms-btn-secondary" id="toggleFilaAgendamento" onclick="alternarPainelFilaAgendamento()" aria-expanded="true" aria-controls="filaAgendamentoContent" title="Recolher ou expandir fila"><span class="material-symbols-rounded" id="iconeToggleFilaAgendamento">expand_less</span><span id="textoToggleFilaAgendamento">Recolher</span></button>
                     </div>
                     <div id="filaAgendamentoContent">
-                        <section id="resultadosBuscaNaFila" class="queue-search-results" hidden aria-live="polite"></section>
                         <ul id="filaAgendamento" class="fila-lista">
                             <li id="filaVazia" class="empty-state-box" style="padding: 20px;">
                                 <span class="material-symbols-rounded">hourglass_empty</span>
