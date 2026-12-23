@@ -2545,6 +2545,9 @@
         const saindoDoPainelDeTroca = painelAtivo && painelAtivo.id === 'panel-registrar-troca';
         const saindoDoPainelDeMonitores = painelAtivo && painelAtivo.id === 'panel-monitores';
 
+        // Recolhe os resultados em lote ao sair da tela, preservando a pesquisa.
+        if (saindoDoPainelDeTroca) atualizarVisibilidadeResultadosBuscaLote(false);
+
         // ANTES de trocar de painel, verifica se há um agendamento pendente
         if (saindoDoPainelDeTroca && ativoVokeSelecionado && ativoVokeSelecionado.isFromQueue) { // Computador
             // Devolve o item para a fila de agendamento
@@ -3948,6 +3951,21 @@
         }
     });
 
+    function atualizarVisibilidadeResultadosBuscaLote(expandir) {
+        const painel = document.getElementById('painelResultadosBuscaLote');
+        if (!painel || !painel.classList.contains('is-visible')) return;
+        const filtros = document.getElementById('filtrosStatusBuscaAtivos');
+        const lista = document.getElementById('sugestoesBuscaAtivos');
+        const botao = document.getElementById('visualizarResultadosBuscaLote');
+        painel.dataset.expanded = expandir ? 'true' : 'false';
+        if (filtros) filtros.style.display = expandir ? 'grid' : 'none';
+        if (lista) lista.style.display = expandir ? 'flex' : 'none';
+        if (botao) {
+            botao.textContent = expandir ? 'Ocultar' : 'Visualizar';
+            botao.setAttribute('aria-expanded', String(expandir));
+        }
+    }
+
     function exibirListaSugestoesAtivos(listaAtivos, modoLote = false) {
         const searchBox = document.querySelector('#panel-registrar-troca .search-box');
         if (!searchBox) return;
@@ -3957,8 +3975,11 @@
             painelLote = document.createElement('section');
             painelLote.id = 'painelResultadosBuscaLote';
             painelLote.className = 'asset-batch-results-panel';
-            painelLote.innerHTML = '<div class="asset-batch-results-heading"><div><strong>Resultados da busca em lote</strong><small class="asset-batch-query-summary">Confira os equipamentos encontrados e sua situação.</small></div><span class="asset-batch-results-total"></span></div>';
+            painelLote.innerHTML = '<div class="asset-batch-results-heading"><div><strong>Resultados da busca em lote</strong><small class="asset-batch-query-summary">Confira os equipamentos encontrados e sua situação.</small></div><div class="asset-batch-results-tools"><span class="asset-batch-results-total"></span><button type="button" class="ms-btn ms-btn-sm ms-btn-secondary asset-batch-view-btn" id="visualizarResultadosBuscaLote">Visualizar</button></div></div>';
             searchBox.insertAdjacentElement('afterend', painelLote);
+            painelLote.querySelector('#visualizarResultadosBuscaLote').addEventListener('click', () => {
+                atualizarVisibilidadeResultadosBuscaLote(painelLote.dataset.expanded !== 'true');
+            });
         }
 
         let sugestoesUl = document.getElementById('sugestoesBuscaAtivos');
@@ -4137,6 +4158,7 @@
             sugestoesUl.style.position = 'static';
             sugestoesUl.style.display = 'flex';
             painelLote.append(filtros, sugestoesUl);
+            atualizarVisibilidadeResultadosBuscaLote(true);
         } else {
             painelLote.classList.remove('is-visible');
             painelLote.style.display = 'none';
