@@ -8495,7 +8495,23 @@ function entregarMaquinaEstoquePositivo() {
         maquina.centroCusto=centroCusto;
         maquina.status='EM_USO';
         maquina.historico=maquina.historico||[];
-        maquina.historico.push({tipo:'ENTREGA DE MÁQUINA',usuario,setor,dataHora:data,observacao:'Equipamento entregue a partir do Estoque TI. Centro de custo: '+centroCusto+'.'});
+        const eventoEntrega={
+            id:'MOV-'+Date.now().toString(36)+'-'+Math.random().toString(36).slice(2,7),
+            tipo:'ENTREGA DE MÁQUINA',
+            usuario,
+            setor,
+            centroCusto,
+            dataHora:data,
+            observacao:'Equipamento entregue a partir do Estoque TI. Modelo: '+(maquina.modelo||'Não informado')+'; SN: '+(maquina.serialMaquina||'Não informado')+'; etiqueta: '+(maquina.placaVoke||maquina.serialVoke||'Não informada')+'; centro de custo: '+centroCusto+'.'
+        };
+        maquina.historico.push(eventoEntrega);
+        // Espelha a movimentação na auditoria geral para aparecer mesmo fora do cadastro individual.
+        registrarAuditoriaGeral('ENTREGA DE MÁQUINA','Estoque TI',
+            [maquina.modelo,maquina.serialMaquina,maquina.placaVoke||maquina.serialVoke].filter(Boolean).join(' / '),
+            'Entregue para '+usuario+'; setor: '+setor+'; centro de custo: '+centroCusto+'.',
+            {status:'ESTOQUE_TI'},
+            {status:'EM_USO',usuario,setor,centroCusto,dataHora:data}
+        );
         if(typeof cadastrarOpcaoCentroCusto==='function') cadastrarOpcaoCentroCusto(setor,centroCusto);
         if(typeof persistirCentroCustoIndividual==='function') persistirCentroCustoIndividual(maquina,centroCusto);
         salvarTudo();
