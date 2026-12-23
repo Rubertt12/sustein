@@ -2698,7 +2698,7 @@
     }
 
     function obterRegistrosComputadoresRelatorio() {
-        const registros = trocasRealizadas.map((item, index) => ({ ...item, __importado: false, __trocaIndex: index }));
+        const registros = trocasRealizadas.map((item, index) => ({ ...item, __importado: false, __trocaIndex: index })).filter(item => !item.retornadaEstoque);
         const ids = new Set(registros.flatMap(item => [item.placaVoke, item.serialVoke, item.maquinaPositivo].map(normalizarIdentificadorImportacao)).filter(Boolean));
         inventarioImportadoRelatorioCache.forEach(item => {
             const chaves = Object.keys(item || {});
@@ -2728,7 +2728,9 @@
             const termo = String(document.getElementById("filtroRelatorio")?.value || "").trim().toUpperCase();
             const registros = inventarioImportadoRelatorioCache.filter(item => {
                 const texto = Object.values(item || {}).join(" ").toUpperCase();
-                return !termo || texto.includes(termo);
+                const idsItem = [item[localizarColunaImportacao(Object.keys(item || {}), ['PLACA VOKE','PLACA']) || vokeKeys.placa], item[localizarColunaImportacao(Object.keys(item || {}), ['SERIAL VOKE','SERIAL']) || vokeKeys.serial], item[localizarColunaImportacao(Object.keys(item || {}), ['POSITIVO','NOME POSITIVO','PLACA POSITIVO']) || 'Positivo']].map(normalizarIdentificadorImportacao).filter(Boolean);
+                const devolvido = trocasRealizadas.some(t => t.retornadaEstoque && [t.placaVoke,t.serialVoke,t.maquinaPositivo,t.serialMaquina].map(normalizarIdentificadorImportacao).filter(Boolean).some(id => idsItem.includes(id)));
+                return !devolvido && (!termo || texto.includes(termo));
             });
             tbody.innerHTML = registros.map(item => {
                 const usuario = item[vokeKeys.usuario] || item.Usuario || item.USUARIO || item.NOME || "";
@@ -5339,6 +5341,9 @@
         if (maquina.status !== 'EM_USO') return showToast(maquina.status === 'ESTOQUE_TI' ? 'Essa máquina já está no Estoque TI.' : 'A máquina localizada não está marcada como Em uso.', 'info');
         const usuario = maquina.usuarioAtual || troca.usuario || 'Usuário não identificado'; const setor = maquina.setor || troca.setor || '';
         if (!confirm('Retirar a máquina de '+usuario+' e devolvê-la ao Estoque TI?\n\nModelo: '+(maquina.modelo||troca.maquinaPositivo||'Não informado')+'\nSN: '+(maquina.serialMaquina||'Não informado')+'\nEtiqueta: '+(maquina.placaVoke||maquina.serialVoke||'Não informada'))) return;
+        // Marca a troca como encerrada operacionalmente: o histórico permanece, mas sai das listas ativas.
+        troca.retornadaEstoque = true;
+        troca.dataRetornoEstoque = new Date().toISOString();
         const agora=new Date(); const data=[agora.getFullYear(),String(agora.getMonth()+1).padStart(2,'0'),String(agora.getDate()).padStart(2,'0')].join('-');
         maquina.historico=maquina.historico||[]; maquina.historico.push({tipo:'DEVOLUCAO',usuario,setor,centroCusto:maquina.centroCusto||'',dataHora:data,motivo:'Devolução pela ação do relatório de trocas',observacao:'Máquina retirada do usuário diretamente nas ações de Trocas de Computadores.'});
         registrarAuditoriaGeral('DEVOLUÇÃO','Relatório de computadores',maquina.modelo||maquina.serialMaquina,'Máquina retirada de '+usuario+' e enviada ao Estoque TI.');
@@ -7968,10 +7973,10 @@ function sincronizarMaquinasPositivoDoHistorico() {
         }
         return '';
     };
-    const concluidas = origem.filter(t => {
+    const concluidas = origem.filter(t => !t?.retornadaEstoque && (() => {
         const st = clean(t?.status ?? t?.situacao ?? t?.statusTroca ?? t?.resultado ?? '');
         return st.includes('ENTREGA DE MAQUINA') || st.includes('TROCA EFETUADA') || st.includes('TROCA REALIZADA') || st === 'EFETUADA' || st === 'REALIZADA';
-    });
+    })());
     const ocorrencias = new Map();
     let excluidasOrigem = [];
     try {
