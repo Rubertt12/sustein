@@ -5992,7 +5992,16 @@
             msgElement.className = 'sucesso';
         } catch (error) {
             console.error('Erro ao processar o arquivo operacional:', error);
-            showInfoModal('<span class="material-symbols-rounded">error</span> Erro de Importação', 'Ocorreu um erro ao ler o arquivo. Verifique as abas e os cabeçalhos da planilha.');
+            const detalhe = String(error?.message || error || 'Erro desconhecido')
+                .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+                .replace(/"/g, '&quot;').slice(0, 700);
+            const msg = 'Não foi possível sincronizar o relatório. Os dados já carregados foram preservados. Detalhe técnico: ' + detalhe;
+            const msgElement = document.getElementById('mensagem-operacional');
+            if (msgElement) {
+                msgElement.textContent = msg;
+                msgElement.className = 'error';
+            }
+            showInfoModal('<span class="material-symbols-rounded">error</span> Erro ao sincronizar relatório', msg);
         }
     }
 
@@ -6001,12 +6010,8 @@
             const directoryHandle = await window.showDirectoryPicker();
             const filename = 'Relatorio_Sustentacao.xlsx'; // Nome do arquivo esperado
             
-            // Ao selecionar um NOVO arquivo, limpa os dados antigos.
-            trocasRealizadas = [];
-            filaAgendamento = [];
-            trocasMonitores = [];
-            filaAgendamentoMonitores = [];
-            
+            // Não limpar os dados carregados antes de validar e ler o novo relatório.
+            // Se a leitura falhar, os dados atuais permanecem preservados.
             await db.appState.put({ key: 'operationalFileConfig', directoryHandle: directoryHandle, filename: filename });
 
             const fileHandle = await getFileHandleFromDirectory(directoryHandle, filename);
@@ -6072,7 +6077,13 @@
             }
         } catch (e) {
             console.error("Erro ao tentar sincronizar relatório existente:", e);
-            showToast('Falha ao sincronizar o relatório.', 'error');
+            const detalhe = String(e?.message || e || 'Erro desconhecido').slice(0, 500);
+            showToast('Falha ao sincronizar: ' + detalhe, 'error');
+            const msgElement = document.getElementById('mensagem-operacional');
+            if (msgElement) {
+                msgElement.textContent = 'Falha ao sincronizar o relatório: ' + detalhe;
+                msgElement.className = 'error';
+            }
         }
     }
 
