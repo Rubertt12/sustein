@@ -593,6 +593,10 @@
                 <button id="tab-positivo-estoque" class="report-tab-btn" onclick="alternarListaMaquinasPositivo('estoque')">Estoque TI</button>
                 <button id="tab-positivo-historico" class="report-tab-btn" onclick="alternarListaMaquinasPositivo('historico')">Histórico de movimentações</button>
             </div>
+            <div id="subabasHistoricoMovimentacoes" class="report-tabs" style="display:none;margin:0 0 14px;gap:8px;">
+                <button id="tab-historico-trocas" class="report-tab-btn active" type="button" onclick="alternarSubabaHistoricoPositivo('trocas')">Histórico de trocas</button>
+                <button id="tab-historico-operacoes" class="report-tab-btn" type="button" onclick="alternarSubabaHistoricoPositivo('operacoes')">Estoque, entregas, devoluções e exclusões</button>
+            </div>
             <div id="buscaMaquinasControleWrap" style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin:10px 0 14px;">
                 <input id="buscaMaquinasControle" type="search" placeholder="Buscar por modelo, SN, placa, colaborador, setor ou centro de custo..." aria-label="Buscar máquina" style="flex:1 1 280px;width:100%;max-width:560px;min-height:44px;padding:10px 14px;border:1px solid var(--border-color,#cbd5e1);border-radius:10px;font-size:15px;box-sizing:border-box;">
                 <select id="filtroFabricanteMaquinas" aria-label="Filtrar fabricante" style="flex:0 1 190px;min-width:170px;min-height:44px;padding:10px 12px;border:1px solid var(--border-color,#cbd5e1);border-radius:10px;font-size:14px;background:var(--card-bg,#fff);color:var(--text-color,inherit);">
@@ -8049,10 +8053,22 @@ function atualizarControleMaquinasPositivo() {
 function alternarListaMaquinasPositivo(aba) {
     abaControlePositivoAtual = aba;
     ['uso','estoque','historico'].forEach(k => document.getElementById('tab-positivo-'+k).classList.toggle('active',k===aba));
+    const subabas=document.getElementById('subabasHistoricoMovimentacoes');
+    const buscaWrap=document.getElementById('buscaMaquinasControleWrap');
+    if(subabas) subabas.style.display=aba==='historico'?'flex':'none';
+    if(buscaWrap) buscaWrap.style.display=aba==='historico'?'none':'flex';
     renderizarListaControlePositivo();
 }
 const PAGINACAO_MAQUINAS_POR_PAGINA = 10;
-let paginasControlePositivo = { uso: 1, estoque: 1, historico: 1 };
+let paginasControlePositivo = { uso: 1, estoque: 1, historico: 1, historicoTrocas: 1, historicoOperacoes: 1 };
+let subabaHistoricoPositivoAtual = 'trocas';
+function alternarSubabaHistoricoPositivo(aba) {
+    subabaHistoricoPositivoAtual = aba === 'operacoes' ? 'operacoes' : 'trocas';
+    paginasControlePositivo[subabaHistoricoPositivoAtual === 'trocas' ? 'historicoTrocas' : 'historicoOperacoes'] = 1;
+    document.getElementById('tab-historico-trocas').classList.toggle('active', subabaHistoricoPositivoAtual === 'trocas');
+    document.getElementById('tab-historico-operacoes').classList.toggle('active', subabaHistoricoPositivoAtual === 'operacoes');
+    renderizarListaControlePositivo();
+}
 function mudarPaginaControlePositivo(delta) {
     const chave = abaControlePositivoAtual === 'estoque' ? 'estoque' : 'uso';
     paginasControlePositivo[chave] = Math.max(1, (paginasControlePositivo[chave] || 1) + delta);
@@ -8064,16 +8080,23 @@ function renderizarListaControlePositivo() {
     const head=document.getElementById('theadControlePositivo'), body=document.getElementById('tbodyControlePositivo'), empty=document.getElementById('emptyControlePositivo');
     let linhas=[];
     if (abaControlePositivoAtual === 'historico') {
+        const ehTroca = h => {
+            const tipo=String(h.tipo||h.acao||'').normalize('NFD').replace(/[\\u0300-\\u036f]/g,'').toLocaleUpperCase('pt-BR');
+            return /\\bTROCA\\b|SUBSTITUICAO|SWAP/.test(tipo);
+        };
         head.innerHTML='<tr><th>Modelo / Máquina</th><th>Movimentação</th><th>Colaborador</th><th>Setor</th><th>Data</th><th>Detalhes</th></tr>';
         controleMaquinasPositivo.forEach(m => (m.historico || []).forEach(h => linhas.push({maquina:m.modelo || m.maquinaPositivo || '-',...h})));
         try { const auditoria=JSON.parse(localStorage.getItem(SUSTEIN_AUDITORIA_KEY)||'[]'); if(Array.isArray(auditoria)) auditoria.forEach(h=>linhas.push({...h,maquina:h.maquina||'Sistema'})); } catch(e) { console.warn('Falha ao carregar auditoria:',e); }
+        linhas = linhas.filter(h => ehTroca(h) === (subabaHistoricoPositivoAtual === 'trocas'));
         linhas.sort((a,b) => String(b.dataHora||'').localeCompare(String(a.dataHora||'')));
+        const chaveHistorico = subabaHistoricoPositivoAtual === 'trocas' ? 'historicoTrocas' : 'historicoOperacoes';
         const totalPaginasHistorico = Math.max(1, Math.ceil(linhas.length / PAGINACAO_MAQUINAS_POR_PAGINA));
-        paginasControlePositivo.historico = Math.min(Math.max(1, paginasControlePositivo.historico || 1), totalPaginasHistorico);
-        const paginaHistorico = paginasControlePositivo.historico;
+        paginasControlePositivo[chaveHistorico] = Math.min(Math.max(1, paginasControlePositivo[chaveHistorico] || 1), totalPaginasHistorico);
+        const paginaHistorico = paginasControlePositivo[chaveHistorico];
         const inicioHistorico = (paginaHistorico - 1) * PAGINACAO_MAQUINAS_POR_PAGINA;
         const linhasPaginaHistorico = linhas.slice(inicioHistorico, inicioHistorico + PAGINACAO_MAQUINAS_POR_PAGINA);
-        body.innerHTML=linhasPaginaHistorico.map(h=>'<tr><td>'+escaparControlePositivo(h.maquina)+'</td><td>'+escaparControlePositivo(h.tipo)+'</td><td>'+escaparControlePositivo(h.usuario||'-')+'</td><td>'+escaparControlePositivo(h.setor||'-')+'</td><td>'+escaparControlePositivo(h.dataHora||'-')+'</td><td>'+escaparControlePositivo(h.observacao||h.motivo||'-')+'</td></tr>').join('');
+        body.innerHTML=linhasPaginaHistorico.map(h=>'<tr><td>'+escaparControlePositivo(h.maquina)+'</td><td>'+escaparControlePositivo(h.tipo||h.acao||'-')+'</td><td>'+escaparControlePositivo(h.usuario||'-')+'</td><td>'+escaparControlePositivo(h.setor||'-')+'</td><td>'+escaparControlePositivo(h.dataHora||'-')+'</td><td>'+escaparControlePositivo(h.observacao||h.motivo||'-')+'</td></tr>').join('');
+        if(empty) empty.style.display=linhas.length?'none':'block';
         const paginacao=document.getElementById('paginacaoControlePositivo');
         const info=document.getElementById('infoPaginacaoControlePositivo');
         const paginaLabel=document.getElementById('paginaAtualControlePositivo');
@@ -8082,16 +8105,16 @@ function renderizarListaControlePositivo() {
         const proxima=document.getElementById('btnProximaControlePositivo');
         const ultima=document.getElementById('btnUltimaControlePositivo');
         paginacao.style.display=linhas.length?'flex':'none';
-        info.textContent=linhas.length ? 'Mostrando '+(inicioHistorico+1)+'–'+Math.min(inicioHistorico+PAGINACAO_MAQUINAS_POR_PAGINA,linhas.length)+' de '+linhas.length+' movimentações' : 'Nenhuma movimentação';
+        info.textContent=linhas.length ? 'Mostrando '+(inicioHistorico+1)+'–'+Math.min(inicioHistorico+PAGINACAO_MAQUINAS_POR_PAGINA,linhas.length)+' de '+linhas.length+' registros' : 'Nenhum registro nesta aba';
         paginaLabel.textContent='Página '+paginaHistorico+' de '+totalPaginasHistorico;
         primeira.disabled=paginaHistorico<=1;
         anterior.disabled=paginaHistorico<=1;
         proxima.disabled=paginaHistorico>=totalPaginasHistorico;
         ultima.disabled=paginaHistorico>=totalPaginasHistorico;
-        primeira.onclick=()=>{paginasControlePositivo.historico=1;renderizarListaControlePositivo();};
-        anterior.onclick=()=>{paginasControlePositivo.historico=Math.max(1,paginasControlePositivo.historico-1);renderizarListaControlePositivo();};
-        proxima.onclick=()=>{paginasControlePositivo.historico=Math.min(totalPaginasHistorico,paginasControlePositivo.historico+1);renderizarListaControlePositivo();};
-        ultima.onclick=()=>{paginasControlePositivo.historico=totalPaginasHistorico;renderizarListaControlePositivo();};
+        primeira.onclick=()=>{paginasControlePositivo[chaveHistorico]=1;renderizarListaControlePositivo();};
+        anterior.onclick=()=>{paginasControlePositivo[chaveHistorico]=Math.max(1,paginasControlePositivo[chaveHistorico]-1);renderizarListaControlePositivo();};
+        proxima.onclick=()=>{paginasControlePositivo[chaveHistorico]=Math.min(totalPaginasHistorico,paginasControlePositivo[chaveHistorico]+1);renderizarListaControlePositivo();};
+        ultima.onclick=()=>{paginasControlePositivo[chaveHistorico]=totalPaginasHistorico;renderizarListaControlePositivo();};
     } else {
         const status=abaControlePositivoAtual==='uso'?'EM_USO':'ESTOQUE_TI';
         const normalizarBuscaMaquina = valor => String(valor || '').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLocaleUpperCase('pt-BR').replace(/[^A-Z0-9]/g,'');
