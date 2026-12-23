@@ -2773,6 +2773,7 @@
         const normalizar = v => normalizarIdentificadorImportacao(v || '');
         const ids = [entrega.serialMaquina, entrega.placaVoke, entrega.serialVoke, entrega.maquinaPositivo].map(normalizar).filter(Boolean);
         return (Array.isArray(controleMaquinasPositivo) ? controleMaquinasPositivo : []).find(m => {
+            if (entrega.idMaquinaEstoque && [m.id,m.idAtivo,m.chaveOrigem].some(v => String(v ?? '') === String(entrega.idMaquinaEstoque))) return true;
             const mids = [m.serialMaquina, m.placaVoke, m.serialVoke].map(normalizar).filter(Boolean);
             return ids.some(id => mids.includes(id));
         }) || null;
@@ -8450,10 +8451,13 @@ function entregarMaquinaEstoquePositivo() {
         if(!data) return showToast('Informe a data da entrega.','warning');
         const registroEntrega={
             usuario,
+            idMaquinaEstoque:maquina.id ?? maquina.idAtivo ?? maquina.chaveOrigem ?? '',
             placaVoke:maquina.placaVoke||'',
             serialVoke:maquina.serialVoke||'',
-            maquinaPositivo:maquina.serialMaquina||'',
+            // Não preencher maquinaPositivo: a entrega pode ser de qualquer fabricante.
+            maquinaPositivo:'',
             serialMaquina:maquina.serialMaquina||'',
+            tipoEquipamento:maquina.tipoEquipamento||'',
             setor,centroCusto,
             status:'ENTREGA DE MÁQUINA',
             tipoRegistro:'ENTREGA_ESTOQUE',
