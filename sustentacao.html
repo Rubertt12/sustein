@@ -2651,7 +2651,7 @@
     }
 
     function obterRegistrosComputadoresRelatorio() {
-        const registros = trocasRealizadas.map((item, index) => ({ ...item, __importado: false, __trocaIndex: index })).filter(item=>!window.registroEstaExcluidoGlobalmente(item));
+        const registros = trocasRealizadas.map((item, index) => ({ ...item, __importado: false, __trocaIndex: index }));
         const ids = new Set(registros.flatMap(item => [item.placaVoke, item.serialVoke, item.maquinaPositivo].map(normalizarIdentificadorImportacao)).filter(Boolean));
         inventarioImportadoRelatorioCache.forEach(item => {
             const chaves = Object.keys(item || {});
@@ -2730,7 +2730,7 @@
     function obterEntregasMaquinasRelatorio() {
         return trocasRealizadas
             .map((item,index)=>({...item,__trocaIndex:index}))
-            .filter(item => !window.registroEstaExcluidoGlobalmente(item) && String(item.status || '').normalize('NFD').replace(/[\\u0300-\\u036f]/g,'').toUpperCase().includes('ENTREGA DE MAQUINA'));
+            .filter(item => String(item.status || '').normalize('NFD').replace(/[\\u0300-\\u036f]/g,'').toUpperCase().includes('ENTREGA DE MAQUINA'));
     }
 
     function atualizarTabelaEntregasMaquinas() {
@@ -5196,42 +5196,31 @@
     }
 
     function removerTroca(index) {
-        const registro=trocasRealizadas[index];
-        if(!registro) return;
         showConfirmModal(
-            'Excluir registro em todo o sistema',
-            'Este registro será removido também das demais telas, dashboard, buscas e exportações. Deseja continuar?',
+            'Remover Registro',
+            'Tem certeza que deseja remover este registro permanentemente?',
             () => {
-                registrarExclusaoGlobal(registro);
                 trocasRealizadas.splice(index, 1);
-                controleMaquinasPositivo.forEach(m=>{if(obterChavesExclusaoGlobal(m).some(ch=>obterChavesExclusaoGlobal(registro).includes(ch)))m.excluidaDaLista=true;});
                 salvarTudo();
-                salvarControleMaquinasPositivo();
                 atualizarDashboard();
-                atualizarControleMaquinasPositivo();
                 atualizarVisualizacaoRelatorio();
                 marcarComoDesincronizado();
-                autoSaveReport();
-                showToast('Registro excluído de todas as áreas do sistema.','success');
+                showToast('Registro removido.', 'info');
             }
         );
     }
 
     function removerTrocaMonitor(index) {
-        const registro=trocasMonitores[index];
-        if(!registro) return;
         showConfirmModal(
-            'Excluir registro em todo o sistema',
-            'Este registro será removido também das demais telas, dashboard, buscas e exportações. Deseja continuar?',
+            'Remover Registro de Monitor',
+            'Tem certeza que deseja remover este registro de troca de monitor permanentemente?',
             () => {
-                registrarExclusaoGlobal(registro);
                 trocasMonitores.splice(index, 1);
                 salvarTudo();
                 atualizarDashboard();
                 atualizarVisualizacaoRelatorio();
                 marcarComoDesincronizado();
-                autoSaveReport();
-                showToast('Registro de monitor excluído de todas as áreas.','success');
+                showToast('Registro de monitor removido.', 'info');
             }
         );
     }
@@ -5264,7 +5253,7 @@
         const end = endDate ? new Date(endDate) : null;
         if(end) end.setHours(23, 59, 59, 999);
 
-        const sourceArray = reportTabAtual === 'entregas' ? obterEntregasMaquinasRelatorio() : (reportTabAtual === 'computadores' ? obterRegistrosComputadoresRelatorio().filter(t => !String(t.status||'').normalize('NFD').replace(/[\\u0300-\\u036f]/g,'').toUpperCase().includes('ENTREGA DE MAQUINA')) : trocasMonitores.filter(t=>!window.window.registroEstaExcluidoGlobalmente(t)));
+        const sourceArray = reportTabAtual === 'entregas' ? obterEntregasMaquinasRelatorio() : (reportTabAtual === 'computadores' ? obterRegistrosComputadoresRelatorio().filter(t => !String(t.status||'').normalize('NFD').replace(/[\\u0300-\\u036f]/g,'').toUpperCase().includes('ENTREGA DE MAQUINA')) : trocasMonitores);
 
         const dadosFiltrados = sourceArray.filter(t => {
             let textMatch;
@@ -5992,16 +5981,7 @@
             msgElement.className = 'sucesso';
         } catch (error) {
             console.error('Erro ao processar o arquivo operacional:', error);
-            const detalhe = String(error?.message || error || 'Erro desconhecido')
-                .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
-                .replace(/"/g, '&quot;').slice(0, 700);
-            const msg = 'Não foi possível sincronizar o relatório. Os dados já carregados foram preservados. Detalhe técnico: ' + detalhe;
-            const msgElement = document.getElementById('mensagem-operacional');
-            if (msgElement) {
-                msgElement.textContent = msg;
-                msgElement.className = 'error';
-            }
-            showInfoModal('<span class="material-symbols-rounded">error</span> Erro ao sincronizar relatório', msg);
+            showInfoModal('<span class="material-symbols-rounded">error</span> Erro de Importação', 'Ocorreu um erro ao ler o arquivo. Verifique as abas e os cabeçalhos da planilha.');
         }
     }
 
@@ -6010,8 +5990,12 @@
             const directoryHandle = await window.showDirectoryPicker();
             const filename = 'Relatorio_Sustentacao.xlsx'; // Nome do arquivo esperado
             
-            // Não limpar os dados carregados antes de validar e ler o novo relatório.
-            // Se a leitura falhar, os dados atuais permanecem preservados.
+            // Ao selecionar um NOVO arquivo, limpa os dados antigos.
+            trocasRealizadas = [];
+            filaAgendamento = [];
+            trocasMonitores = [];
+            filaAgendamentoMonitores = [];
+            
             await db.appState.put({ key: 'operationalFileConfig', directoryHandle: directoryHandle, filename: filename });
 
             const fileHandle = await getFileHandleFromDirectory(directoryHandle, filename);
@@ -6077,13 +6061,7 @@
             }
         } catch (e) {
             console.error("Erro ao tentar sincronizar relatório existente:", e);
-            const detalhe = String(e?.message || e || 'Erro desconhecido').slice(0, 500);
-            showToast('Falha ao sincronizar: ' + detalhe, 'error');
-            const msgElement = document.getElementById('mensagem-operacional');
-            if (msgElement) {
-                msgElement.textContent = 'Falha ao sincronizar o relatório: ' + detalhe;
-                msgElement.className = 'error';
-            }
+            showToast('Falha ao sincronizar o relatório.', 'error');
         }
     }
 
@@ -7595,43 +7573,9 @@ function obterMaquinasExcluidasRelatorio() {
     try { const v=JSON.parse(localStorage.getItem(MAQUINAS_EXCLUIDAS_RELATORIO_KEY)||'[]'); return new Set(Array.isArray(v)?v.map(String):[]); }
     catch(e) { return new Set(); }
 }
-const EXCLUSOES_GLOBAIS_KEY = 'susteinExclusoesGlobais_v1';
-function normalizarIdentificadorExclusao(valor) {
-    return String(valor || '').normalize('NFD').replace(/[\\u0300-\\u036f]/g,'').replace(/[^A-Z0-9]/gi,'').toUpperCase();
-}
-function obterChavesExclusaoGlobal(registro) {
-    if (!registro || typeof registro !== 'object') return [];
-    return [registro.serialMaquina,registro.maquinaPositivo,registro.placaVoke,registro.serialVoke,registro.serial,registro.monitorAntigoSerial,registro.monitorNovoSerial]
-        .map(normalizarIdentificadorExclusao).filter(v=>v.length>=4);
-}
-function carregarExclusoesGlobais() {
-    try { const v=JSON.parse(localStorage.getItem(EXCLUSOES_GLOBAIS_KEY)||'[]'); return Array.isArray(v)?v:[]; }
-    catch(e) { console.warn('Exclusões globais inválidas:',e); return []; }
-}
-function registrarExclusaoGlobal(registro) {
-    const chaves=obterChavesExclusaoGlobal(registro);
-    if (!chaves.length) {
-        if (registro && typeof registro==='object') registro.excluidoGlobalmente=true;
-        return;
-    }
-    const salvas=new Set(carregarExclusoesGlobais());
-    chaves.forEach(chave=>salvas.add(chave));
-    try { localStorage.setItem(EXCLUSOES_GLOBAIS_KEY,JSON.stringify(Array.from(salvas))); }
-    catch(e) { console.error('Falha ao persistir exclusão global:',e); }
-    const marcar=(item)=>{ if(obterChavesExclusaoGlobal(item).some(chave=>salvas.has(chave))) item.excluidoGlobalmente=true; };
-    (trocasRealizadas||[]).forEach(marcar);
-    (trocasMonitores||[]).forEach(marcar);
-    (controleMaquinasPositivo||[]).forEach(marcar);
-}
-function registroEstaExcluidoGlobalmente(registro) {
-    if (!registro || registro.excluidoGlobalmente===true || registro.excluidaDaLista===true) return true;
-    const salvas=new Set(carregarExclusoesGlobais());
-    return obterChavesExclusaoGlobal(registro).some(chave=>salvas.has(chave));
-}
-// Expõe explicitamente o helper para os demais blocos <script> do sistema.
-window.registroEstaExcluidoGlobalmente = registroEstaExcluidoGlobalmente;
 function maquinaEstaExcluidaRelatorio(maquina) {
-    return window.registroEstaExcluidoGlobalmente(maquina);
+    // A exclusão é por registro, nunca por ID: IDs legados podem se repetir.
+    return maquina?.excluidaDaLista === true;
 }
 function excluirMaquinaDaListaControle(idOuRegistro) {
     const maquina = idOuRegistro && typeof idOuRegistro === 'object'
@@ -7645,9 +7589,9 @@ function excluirMaquinaDaListaControle(idOuRegistro) {
     const esc=escaparControlePositivo;
     modal.innerHTML='<section class="machine-dialog machine-dialog-danger" role="dialog" aria-modal="true" aria-labelledby="tituloExcluirMaquina">'+
         '<div class="machine-dialog-icon danger"><span class="material-symbols-rounded">delete_forever</span></div>'+
-        '<div class="machine-dialog-heading"><span class="machine-dialog-eyebrow">EXCLUSÃO GLOBAL</span><h3 id="tituloExcluirMaquina">Excluir equipamento?</h3><p>A máquina e seus registros vinculados deixarão de aparecer em todas as áreas, relatórios, buscas e exportações.</p></div>'+
+        '<div class="machine-dialog-heading"><span class="machine-dialog-eyebrow">AÇÃO DE INVENTÁRIO</span><h3 id="tituloExcluirMaquina">Remover equipamento?</h3><p>Esta ação retira a máquina apenas da lista operacional.</p></div>'+
         '<div class="machine-dialog-summary"><div><span>Equipamento</span><strong>'+esc(maquina.modelo||maquina.maquinaPositivo||'Modelo não informado')+'</strong></div><div><span>Colaborador</span><strong>'+esc(maquina.usuarioAtual||'Sem colaborador vinculado')+'</strong></div><div><span>Identificador</span><strong>'+esc(maquina.serialMaquina||maquina.placaVoke||maquina.serialVoke||'Não informado')+'</strong></div></div>'+
-        '<div class="machine-dialog-note"><span class="material-symbols-rounded">info</span><span>A exclusão será aplicada globalmente neste navegador e impedirá que a sincronização recoloque o equipamento nas listas.</span></div>'+
+        '<div class="machine-dialog-note"><span class="material-symbols-rounded">info</span><span>O registro original no Relatório Sustentação não será apagado.</span></div>'+
         '<div class="machine-dialog-actions"><button type="button" class="machine-btn machine-btn-quiet" data-cancelar>Cancelar</button><button type="button" class="machine-btn machine-btn-danger" data-confirmar><span class="material-symbols-rounded">delete</span> Remover máquina</button></div>'+
         '</section>';
     document.body.appendChild(modal);
@@ -7655,7 +7599,6 @@ function excluirMaquinaDaListaControle(idOuRegistro) {
     modal.querySelector('[data-cancelar]').addEventListener('click',fechar);
     modal.addEventListener('click',e=>{if(e.target===modal)fechar();});
     modal.querySelector('[data-confirmar]').addEventListener('click',()=>{
-        registrarExclusaoGlobal(maquina);
         maquina.excluidaDaLista=true;
         if(maquina.chaveOrigem){
             const chave=String(maquina.chaveOrigem);
@@ -7671,7 +7614,7 @@ function excluirMaquinaDaListaControle(idOuRegistro) {
         salvarControleMaquinasPositivo();
         fechar();
         atualizarControleMaquinasPositivo();
-        atualizarDashboard();\n        atualizarVisualizacaoRelatorio();\n        autoSaveReport();\n        showToast('Máquina excluída de todas as áreas do sistema.','success');
+        showToast('Somente esta máquina foi removida da lista operacional. O relatório original foi preservado.','success');
     });
     modal.querySelector('[data-cancelar]').focus();
 }
@@ -7698,7 +7641,6 @@ function confirmarExclusaoTodoEstoque() {
     modal.querySelector('[data-confirmar]').addEventListener('click',()=>{
         const agora=new Date().toISOString().slice(0,10);
         estoque.forEach(maquina=>{
-            registrarExclusaoGlobal(maquina);
             maquina.excluidaDaLista=true;
             maquina.historico=maquina.historico||[];
             maquina.historico.push({tipo:'REMOVIDA_DA_LISTA',usuario:maquina.usuarioAtual||'',setor:maquina.setor||'',dataHora:agora,observacao:'Removida em lote da lista operacional do Estoque TI; histórico e relatório original preservados.'});
@@ -7716,7 +7658,7 @@ function confirmarExclusaoTodoEstoque() {
         fechar();
         paginasControlePositivo.estoque=1;
         atualizarControleMaquinasPositivo();
-        atualizarDashboard();\n        atualizarVisualizacaoRelatorio();\n        autoSaveReport();\n        showToast(estoque.length+' máquina(s) excluída(s) globalmente do sistema.','success');
+        showToast(estoque.length+' máquina(s) removida(s) do Estoque TI. Histórico preservado.','success');
     });
     modal.querySelector('[data-cancelar]').focus();
 }
