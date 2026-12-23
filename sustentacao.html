@@ -4193,20 +4193,6 @@
         filtros.querySelectorAll('[data-status-filter]').forEach(button => {
             button.onclick = () => {
                 const filtro = button.dataset.statusFilter;
-                if (filtro === 'agendado') {
-                    // Mostra exclusivamente quem está na fila, mesmo que não faça parte da busca atual.
-                    exibirListaSugestoesAtivos([...filaAgendamento], modoLote);
-                    const filtrosAtualizados = document.getElementById('filtrosStatusBuscaAtivos');
-                    const listaAtualizada = document.getElementById('sugestoesBuscaAtivos');
-                    if (listaAtualizada) listaAtualizada.dataset.statusFilter = 'agendado';
-                    filtrosAtualizados?.querySelectorAll('[data-status-filter]').forEach(item => {
-                        const ativo = item.dataset.statusFilter === 'agendado';
-                        item.classList.toggle('active', ativo);
-                        item.setAttribute('aria-pressed', String(ativo));
-                    });
-                    if (listaAtualizada) aplicarFiltroStatusSugestoesAtivos(listaAtualizada);
-                    return;
-                }
                 filtros.querySelectorAll('[data-status-filter]').forEach(item => {
                     const ativo = item === button;
                     item.classList.toggle('active', ativo);
