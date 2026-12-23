@@ -3970,6 +3970,9 @@
                 </button>
                 <button type="button" class="asset-status-filter" data-status-filter="trocado">
                     <span>Já trocados</span><strong data-status-count="trocado">0</strong>
+                </button>
+                <button type="button" class="asset-status-filter" data-status-filter="agendado">
+                    <span>Agendados</span><strong data-status-count="agendado">0</strong>
                 </button>`;
             searchBox.appendChild(filtros);
             filtros.querySelectorAll('[data-status-filter]').forEach(button => {
@@ -3990,6 +3993,7 @@
         sugestoesUl.innerHTML = '';
         let totalDisponiveis = 0;
         let totalTrocados = 0;
+        let totalAgendados = 0;
 
         listaAtivos.forEach(ativo => {
             const li = document.createElement('li');
@@ -4017,6 +4021,7 @@
                 statusClass = 'agendado';
                 statusText = 'AGENDADO';
                 statusFiltro = 'agendado';
+                totalAgendados++;
             } else {
                 statusClass = 'disponivel';
                 statusText = 'DISPONÍVEL';
@@ -4081,6 +4086,7 @@
 
         filtros.querySelector('[data-status-count="disponivel"]').textContent = totalDisponiveis;
         filtros.querySelector('[data-status-count="trocado"]').textContent = totalTrocados;
+        filtros.querySelector('[data-status-count="agendado"]').textContent = totalAgendados;
 
         // Ao fazer uma nova busca, inicia mostrando os equipamentos disponíveis.
         sugestoesUl.dataset.statusFilter = 'disponivel';
@@ -4132,7 +4138,9 @@
             }
             vazio.textContent = filtro === 'disponivel'
                 ? 'Nenhum ativo disponível encontrado.'
-                : 'Nenhum ativo com troca efetuada encontrado.';
+                : filtro === 'agendado'
+                    ? 'Nenhum ativo agendado encontrado.'
+                    : 'Nenhum ativo com troca efetuada encontrado.';
             vazio.hidden = false;
         } else if (vazio) {
             vazio.hidden = true;
