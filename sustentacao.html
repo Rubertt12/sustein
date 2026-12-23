@@ -3953,15 +3953,18 @@
 
     function atualizarVisibilidadeResultadosBuscaLote(expandir) {
         const painel = document.getElementById('painelResultadosBuscaLote');
-        if (!painel || !painel.classList.contains('is-visible')) return;
+        if (!painel) return;
         const filtros = document.getElementById('filtrosStatusBuscaAtivos');
         const lista = document.getElementById('sugestoesBuscaAtivos');
         const botao = document.getElementById('visualizarResultadosBuscaLote');
+        const disponivel = painel.classList.contains('is-visible');
+        if (!disponivel) return;
         painel.dataset.expanded = expandir ? 'true' : 'false';
+        painel.style.display = 'block';
         if (filtros) filtros.style.display = expandir ? 'grid' : 'none';
-        if (lista) lista.style.display = expandir ? 'flex' : 'none';
+        if (lista) lista.style.display = expandir ? 'grid' : 'none';
         if (botao) {
-            botao.textContent = expandir ? 'Ocultar' : 'Visualizar';
+            botao.textContent = expandir ? 'Ocultar resultados' : 'Visualizar';
             botao.setAttribute('aria-expanded', String(expandir));
         }
     }
@@ -3977,11 +3980,17 @@
             painelLote.className = 'asset-batch-results-panel';
             painelLote.innerHTML = '<div class="asset-batch-results-heading"><div><strong>Resultados da busca em lote</strong><small class="asset-batch-query-summary">Confira os equipamentos encontrados e sua situação.</small></div><div class="asset-batch-results-tools"><span class="asset-batch-results-total"></span><button type="button" class="ms-btn ms-btn-sm ms-btn-secondary asset-batch-view-btn" id="visualizarResultadosBuscaLote">Visualizar</button></div></div>';
             searchBox.insertAdjacentElement('afterend', painelLote);
-            painelLote.querySelector('#visualizarResultadosBuscaLote').addEventListener('click', (evento) => {
+
+        }
+
+        const botaoVisualizarLote = painelLote.querySelector('#visualizarResultadosBuscaLote');
+        if (botaoVisualizarLote) {
+            botaoVisualizarLote.onclick = (evento) => {
                 evento.preventDefault();
                 evento.stopPropagation();
-                atualizarVisibilidadeResultadosBuscaLote(painelLote.dataset.expanded !== 'true');
-            });
+                const expandir = painelLote.dataset.expanded !== 'true';
+                atualizarVisibilidadeResultadosBuscaLote(expandir);
+            };
         }
 
         let sugestoesUl = document.getElementById('sugestoesBuscaAtivos');
@@ -4164,6 +4173,7 @@
         } else {
             painelLote.classList.remove('is-visible');
             painelLote.style.display = 'none';
+            painelLote.dataset.expanded = 'false';
             filtros.style.position = '';
             sugestoesUl.style.position = '';
             searchBox.append(filtros, sugestoesUl);
