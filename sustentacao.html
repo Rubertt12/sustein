@@ -7811,16 +7811,25 @@ function sincronizarMaquinasPositivoDoHistorico() {
         maquina.maquinaPositivo = ehPositivo ? (serialMaquina || nomeMaquina) : '';
         maquina.placaVoke = ehPositivo ? '' : placaVoke;
         maquina.serialVoke = ehPositivo ? '' : serialVoke;
-        if (ehEntregaEstoque || maquina.status !== 'ESTOQUE_TI') {
-            maquina.status = 'EM_USO';
-            maquina.usuarioAtual = usuario;
-            maquina.setor = setor;
-        }
         maquina.historico = maquina.historico || [];
         if (ehEntregaEstoque && !maquina.historico.some(h => h.tipo === 'ENTREGA DE MÁQUINA' && clean(h.usuario) === clean(usuario) && String(h.dataHora || '') === dataHora)) {
             maquina.historico.push({tipo:'ENTREGA DE MÁQUINA',usuario,setor,dataHora,observacao:'Equipamento retirado do Estoque TI e entregue ao colaborador.'});
         } else if (!maquina.historico.length) {
             maquina.historico.push({tipo:'ENTREGA_INICIAL', usuario, setor, dataHora,observacao:'Registro sincronizado do relatório de trocas efetuadas.'});
+        }
+        // A movimentação local mais recente prevalece sobre o status antigo do relatório.
+        // Assim, uma devolução continua no Estoque TI mesmo após sincronizar/recarregar a planilha.
+        const ultimaMovimentacao = [...maquina.historico].reverse().find(h =>
+            ['DEVOLUCAO','ENTREGA DE MÁQUINA'].includes(String(h.tipo || '').toUpperCase())
+        );
+        if (ultimaMovimentacao?.tipo === 'DEVOLUCAO') {
+            maquina.status = 'ESTOQUE_TI';
+            maquina.usuarioAtual = '';
+            maquina.setor = '';
+        } else if (ehEntregaEstoque || maquina.status !== 'ESTOQUE_TI') {
+            maquina.status = 'EM_USO';
+            maquina.usuarioAtual = usuario;
+            maquina.setor = setor;
         }
     });
 
@@ -8217,6 +8226,7 @@ async function registrarDevolucaoPositivo() {
     maquina.usuarioAnterior=maquina.usuarioAtual;
     maquina.usuarioAtual='';
     maquina.setor='';
+    maquina.dataUltimaDevolucao=data;
     salvarControleMaquinasPositivo();
     atualizarControleMaquinasPositivo();
     alternarListaMaquinasPositivo('estoque');
