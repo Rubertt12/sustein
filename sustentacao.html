@@ -9296,3 +9296,129 @@ table{max-width:100%}
 #filaAgendamentoContent[hidden]{display:none!important}
 @media(max-width:700px){.queue-card-heading{align-items:flex-start}.queue-card-heading .card-title{width:100%}}
 </style>
+
+<style id="sustein-mobile-pagination-v2">
+/* Paginação consistente em todas as áreas do sistema no celular. */
+@media (max-width: 700px) {
+  #paginacaoTrocas,
+  .pagination-controls,
+  .pagination,
+  .machine-pagination-controls,
+  [id^="paginacao"],
+  [id^="pagination"] {
+    box-sizing: border-box !important;
+    min-width: 0 !important;
+    max-width: 100% !important;
+  }
+  #paginacaoTrocas,
+  ul.pagination-controls,
+  .pagination {
+    display: flex !important;
+    flex-flow: row wrap !important;
+    align-items: center !important;
+    justify-content: center !important;
+    gap: 7px !important;
+    width: 100% !important;
+    margin: 12px 0 !important;
+    padding: 8px 4px !important;
+    list-style: none !important;
+  }
+  #paginacaoTrocas > *,
+  .pagination-controls > *,
+  .pagination > * {
+    flex: 0 0 auto !important;
+    margin: 0 !important;
+  }
+  #paginacaoTrocas .page-btn,
+  .pagination-controls .page-btn,
+  .pagination .page-btn,
+  .pagination-arrow,
+  .machine-pagination-controls button {
+    display: inline-flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+    box-sizing: border-box !important;
+    min-width: 40px !important;
+    width: 40px !important;
+    min-height: 40px !important;
+    height: 40px !important;
+    padding: 0 !important;
+    border-radius: 10px !important;
+    font-size: 13px !important;
+    line-height: 1 !important;
+    flex: 0 0 40px !important;
+    touch-action: manipulation;
+  }
+  #paginacaoTrocas .pagination-arrow,
+  .machine-pagination-controls .pagination-arrow {
+    min-width: 40px !important;
+    width: 40px !important;
+    height: 40px !important;
+  }
+  #paginacaoTrocas .pagination-ellipsis,
+  .pagination-controls .pagination-ellipsis {
+    min-width: 14px !important;
+    width: 14px !important;
+    padding: 0 !important;
+    text-align: center !important;
+  }
+  #paginacaoControlePositivo {
+    display: flex !important;
+    flex-direction: column !important;
+    align-items: center !important;
+    justify-content: center !important;
+    gap: 9px !important;
+    width: 100% !important;
+    padding: 12px 4px !important;
+  }
+  #infoPaginacaoControlePositivo {
+    width: 100% !important;
+    text-align: center !important;
+    font-size: 11px !important;
+    line-height: 1.4 !important;
+  }
+  #paginaAtualControlePositivo {
+    min-width: 88px !important;
+    font-size: 12px !important;
+    white-space: nowrap !important;
+  }
+  .machine-pagination-controls {
+    display: flex !important;
+    flex-flow: row nowrap !important;
+    align-items: center !important;
+    justify-content: center !important;
+    gap: 6px !important;
+    width: 100% !important;
+    max-width: 100% !important;
+  }
+  .report-footer {
+    display: flex !important;
+    flex-direction: column !important;
+    align-items: stretch !important;
+    gap: 10px !important;
+  }
+  .report-footer nav { width: 100% !important; min-width: 0 !important; }
+}
+@media (max-width: 380px) {
+  #paginacaoTrocas,
+  ul.pagination-controls,
+  .pagination { gap: 5px !important; padding-left: 0 !important; padding-right: 0 !important; }
+  #paginacaoTrocas .page-btn,
+  .pagination-controls .page-btn,
+  .pagination .page-btn,
+  #paginacaoTrocas .pagination-arrow,
+  .machine-pagination-controls button {
+    min-width: 36px !important;
+    width: 36px !important;
+    min-height: 38px !important;
+    height: 38px !important;
+    flex-basis: 36px !important;
+    border-radius: 9px !important;
+  }
+  #paginacaoTrocas .pagination-arrow:first-child,
+  #paginacaoTrocas .pagination-arrow:last-child {
+    display: none !important;
+  }
+  .machine-pagination-controls { gap: 4px !important; }
+}
+</style>
