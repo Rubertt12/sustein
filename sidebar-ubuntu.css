@@ -470,3 +470,96 @@ body[data-density="compact"] select { min-height: 34px; }
   .sidebar .menu-item > button { padding-left: 1px !important; padding-right: 1px !important; }
   .sidebar .menu-item > button span:not(.icon) { font-size: 8px !important; }
 }
+
+
+/* Mobile dock: itens com largura fixa para permitir arrastar horizontalmente. */
+@media (max-width: 768px) {
+  .sidebar,
+  .sidebar.dock-left,
+  .sidebar.dock-right,
+  .sidebar.dock-top,
+  .sidebar.dock-bottom {
+    overflow: hidden !important;
+    touch-action: pan-y !important;
+  }
+  .sidebar .sidebar-menu {
+    display: flex !important;
+    flex: 0 0 auto !important;
+    flex-flow: row nowrap !important;
+    align-items: stretch !important;
+    justify-content: flex-start !important;
+    gap: 5px !important;
+    width: 100% !important;
+    max-width: 100% !important;
+    min-width: 0 !important;
+    padding: 0 2px 4px !important;
+    overflow-x: auto !important;
+    overflow-y: hidden !important;
+    touch-action: pan-x !important;
+    overscroll-behavior-x: contain !important;
+    scroll-snap-type: x proximity !important;
+    scrollbar-width: thin !important;
+    scrollbar-color: rgba(208,243,107,.55) rgba(255,255,255,.08) !important;
+    -webkit-overflow-scrolling: touch !important;
+  }
+  .sidebar .sidebar-menu::-webkit-scrollbar {
+    display: block !important;
+    height: 3px !important;
+  }
+  .sidebar .sidebar-menu::-webkit-scrollbar-track {
+    background: rgba(255,255,255,.08) !important;
+    border-radius: 5px !important;
+  }
+  .sidebar .sidebar-menu::-webkit-scrollbar-thumb {
+    background: rgba(208,243,107,.55) !important;
+    border-radius: 5px !important;
+  }
+  .sidebar .menu-item {
+    flex: 0 0 82px !important;
+    width: 82px !important;
+    min-width: 82px !important;
+    max-width: 82px !important;
+    scroll-snap-align: start !important;
+  }
+  .sidebar .menu-item > button {
+    width: 100% !important;
+    min-width: 82px !important;
+    max-width: 82px !important;
+    min-height: 58px !important;
+    height: 58px !important;
+    padding: 4px 3px !important;
+    gap: 3px !important;
+    overflow: hidden !important;
+  }
+  .sidebar .menu-item > button .icon {
+    flex: 0 0 23px !important;
+    width: 23px !important;
+    height: 23px !important;
+  }
+  .sidebar .menu-item > button span:not(.icon) {
+    display: -webkit-box !important;
+    width: 100% !important;
+    max-width: 100% !important;
+    max-height: 2.5em !important;
+    overflow: hidden !important;
+    text-overflow: ellipsis !important;
+    overflow-wrap: anywhere !important;
+    white-space: normal !important;
+    font-size: 9px !important;
+    line-height: 1.2 !important;
+    -webkit-box-orient: vertical !important;
+    -webkit-line-clamp: 2 !important;
+  }
+}
+@media (max-width: 380px) {
+  .sidebar .menu-item {
+    flex: 0 0 78px !important;
+    width: 78px !important;
+    min-width: 78px !important;
+    max-width: 78px !important;
+  }
+  .sidebar .menu-item > button {
+    min-width: 78px !important;
+    max-width: 78px !important;
+  }
+}
