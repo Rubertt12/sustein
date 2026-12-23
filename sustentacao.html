@@ -4090,6 +4090,40 @@
                 resultados = await db.ativos.filter(item => ativoCorrespondeBuscaFlexivel(item, termo)).toArray();
             }
 
+            // Inclui os equipamentos da fila nas sugestões da busca, mesmo quando
+            // seus identificadores estão incompletos ou diferem da planilha importada.
+            if (termo !== "DISPONIVEL" && Array.isArray(filaAgendamento) && filaAgendamento.length) {
+                const termosAtuais = Array.isArray(termosEmLote) && termosEmLote.length
+                    ? termosEmLote
+                    : (termo ? [termo] : []);
+                const agendadosCorrespondentes = filaAgendamento.filter(agendado =>
+                    !termosAtuais.length || termosAtuais.some(item => ativoCorrespondeBuscaFlexivel(agendado, item))
+                );
+                const mesmoEquipamento = (a, b) => {
+                    const placaA = String(a?.[vokeKeys.placa] || '').trim().toUpperCase();
+                    const placaB = String(b?.[vokeKeys.placa] || '').trim().toUpperCase();
+                    const serialA = String(a?.[vokeKeys.serial] || '').trim().toUpperCase();
+                    const serialB = String(b?.[vokeKeys.serial] || '').trim().toUpperCase();
+                    const placaValidaA = placaA && placaA !== 'S/N';
+                    const placaValidaB = placaB && placaB !== 'S/N';
+                    const serialValidoA = serialA && serialA !== 'S/N';
+                    const serialValidoB = serialB && serialB !== 'S/N';
+                    if (placaValidaA && placaValidaB && placaA === placaB) return true;
+                    if (serialValidoA && serialValidoB && serialA === serialB) return true;
+                    if (!placaValidaA && !placaValidaB && !serialValidoA && !serialValidoB) {
+                        const usuarioA = String(a?.[vokeKeys.usuario] || '').trim().toUpperCase();
+                        const usuarioB = String(b?.[vokeKeys.usuario] || '').trim().toUpperCase();
+                        const modeloA = String(a?.modelo || a?.modeloEquipamento || '').trim().toUpperCase();
+                        const modeloB = String(b?.modelo || b?.modeloEquipamento || '').trim().toUpperCase();
+                        return !!usuarioA && usuarioA === usuarioB && modeloA === modeloB;
+                    }
+                    return false;
+                };
+                agendadosCorrespondentes.forEach(agendado => {
+                    if (!resultados.some(ativo => mesmoEquipamento(ativo, agendado))) resultados.push(agendado);
+                });
+            }
+
             if (resultados.length === 0 && termo && termo !== "DISPONIVEL" && isExplicitSearch && !(Array.isArray(termosEmLote) && termosEmLote.length)) {
                 showModalAdicionarAtivoNaoEncontrado(termo);
                 return;
