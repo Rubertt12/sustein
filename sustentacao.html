@@ -3934,7 +3934,13 @@
         const buscaInput = document.getElementById('busca');
         const filtrosStatus = document.getElementById('filtrosStatusBuscaAtivos');
         const painelResultadosLote = document.getElementById('painelResultadosBuscaLote');
-        if (sugestoesUl && e.target !== buscaInput && !sugestoesUl.contains(e.target) && !(filtrosStatus && filtrosStatus.contains(e.target)) && !(painelResultadosLote && painelResultadosLote.contains(e.target))) {
+        const painelBuscaLote = document.getElementById('painelBuscaLote');
+        const searchBox = document.querySelector('#panel-registrar-troca .search-box');
+        const clicouDentroDaBusca = searchBox && searchBox.contains(e.target);
+        const clicouNaBuscaEmLote = painelBuscaLote && painelBuscaLote.contains(e.target);
+        const clicouNosResultadosLote = painelResultadosLote && painelResultadosLote.contains(e.target);
+        if (sugestoesUl && !clicouDentroDaBusca && !clicouNaBuscaEmLote && !clicouNosResultadosLote &&
+            e.target !== buscaInput && !sugestoesUl.contains(e.target) && !(filtrosStatus && filtrosStatus.contains(e.target))) {
             sugestoesUl.style.display = 'none';
             if (filtrosStatus) filtrosStatus.style.display = 'none';
         }
@@ -4121,7 +4127,7 @@
             filtros.style.position = 'static';
             filtros.style.display = 'grid';
             sugestoesUl.style.position = 'static';
-            sugestoesUl.style.display = 'grid';
+            sugestoesUl.style.display = 'flex';
             painelLote.append(filtros, sugestoesUl);
         } else {
             painelLote.classList.remove('is-visible');
