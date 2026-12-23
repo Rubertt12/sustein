@@ -8066,7 +8066,8 @@ function sincronizarMaquinasPositivoDoHistorico() {
         if (String(maquina.centroCusto || '').trim()) t.centroCusto = String(maquina.centroCusto).trim().toLocaleUpperCase('pt-BR');
         maquina.origemRelatorio = true;
         maquina.tipoEquipamento = ehPositivo ? 'POSITIVO' : 'VOKE';
-        maquina.modelo = modelo;
+        // Preserva o modelo corrigido manualmente no cadastro; a sincronização do relatório não deve sobrescrevê-lo.
+        maquina.modelo = maquina.modeloEditadoManualmente && String(maquina.modelo || '').trim() ? maquina.modelo : modelo;
         maquina.serialMaquina = serialMaquina || '';
         maquina.maquinaPositivo = ehPositivo ? (serialMaquina || nomeMaquina) : '';
         maquina.placaVoke = ehPositivo ? '' : placaVoke;
@@ -8402,6 +8403,8 @@ function editarMaquinaControlePositivo(idOuRegistro) {
         if(!modelo){showToast('Informe o modelo ou a marca.','warning');return;}
         if(!serialMaquina&&!placaVoke&&!serialVoke){showToast('Informe o SN da máquina ou a etiqueta.','warning');return;}
         maquina.modelo=modelo.toUpperCase();
+        // Marca a edição como prioritária para que a próxima sincronização não restaure o nome antigo.
+        maquina.modeloEditadoManualmente=true;
         maquina.serialMaquina=serialMaquina;
         maquina.placaVoke=ehPositivoNovo?'':placaVoke;
         maquina.serialVoke=serialVoke;
