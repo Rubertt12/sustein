@@ -3977,7 +3977,9 @@
             painelLote.className = 'asset-batch-results-panel';
             painelLote.innerHTML = '<div class="asset-batch-results-heading"><div><strong>Resultados da busca em lote</strong><small class="asset-batch-query-summary">Confira os equipamentos encontrados e sua situação.</small></div><div class="asset-batch-results-tools"><span class="asset-batch-results-total"></span><button type="button" class="ms-btn ms-btn-sm ms-btn-secondary asset-batch-view-btn" id="visualizarResultadosBuscaLote">Visualizar</button></div></div>';
             searchBox.insertAdjacentElement('afterend', painelLote);
-            painelLote.querySelector('#visualizarResultadosBuscaLote').addEventListener('click', () => {
+            painelLote.querySelector('#visualizarResultadosBuscaLote').addEventListener('click', (evento) => {
+                evento.preventDefault();
+                evento.stopPropagation();
                 atualizarVisibilidadeResultadosBuscaLote(painelLote.dataset.expanded !== 'true');
             });
         }
