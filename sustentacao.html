@@ -8129,7 +8129,8 @@ async function prepararImportacaoEstoque(event) {
         const linhas = XLSX.utils.sheet_to_json(primeiraAba, {defval:'', raw:false});
         if (!linhas.length) throw new Error('O arquivo está vazio ou não possui linhas de dados.');
         const chaves = Object.keys(linhas[0] || {});
-        const colModelo = obterColunaImportacaoEstoque(chaves, ['MODELO','MODELO DA MAQUINA','MODELO DO EQUIPAMENTO','MARCA E MODELO','MARCA MODELO','DESCRICAO DO EQUIPAMENTO','EQUIPAMENTO']);
+        const colModelo = obterColunaImportacaoEstoque(chaves, ['MODELO','MODELO DA MAQUINA','MODELO DO EQUIPAMENTO','MODELO DO NOTEBOOK','MODELO NOTEBOOK','MODELO COMPUTADOR','MARCA E MODELO','MARCA MODELO','DESCRICAO DO EQUIPAMENTO','EQUIPAMENTO']);
+        if (!colModelo) throw new Error('Não encontrei a coluna Modelo. Inclua o modelo da máquina no arquivo para importar.');
         const colEtiqueta = obterColunaImportacaoEstoque(chaves, ['ETIQUETA','ETIQUETA PATRIMONIAL','ETIQUETA VOKE','PLACA VOKE','PLACA','PATRIMONIO','PATRIMONIO VOKE']);
         const colSerialMaquina = obterColunaImportacaoEstoque(chaves, ['SN DA MAQUINA','SN MAQUINA','SERIAL DA MAQUINA','SERIAL MAQUINA','SERIAL DO COMPUTADOR','NUMERO DE SERIE','SERVICE TAG','SN','SERIAL'], [colEtiqueta].filter(Boolean));
         if (!colSerialMaquina && !colEtiqueta) throw new Error('Não encontrei as colunas SN da máquina ou Etiqueta. Use esses cabeçalhos na primeira linha.');
@@ -8143,7 +8144,7 @@ async function prepararImportacaoEstoque(event) {
             const serialMaquina = ler(colSerialMaquina).toUpperCase();
             const etiqueta = ler(colEtiqueta).toUpperCase();
             const identificadores = [serialMaquina,etiqueta].map(normalizarChaveMaquinaPositivo).filter(Boolean);
-            if (!identificadores.length) { invalidos++; continue; }
+            if (!modelo || !identificadores.length) { invalidos++; continue; }
             if (identificadores.some(id => existentes.has(id))) { duplicados++; continue; }
             identificadores.forEach(id => existentes.add(id));
             novos.push({modelo,serialMaquina,etiqueta});
