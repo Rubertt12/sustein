@@ -8268,11 +8268,11 @@ function adicionarMaquinaManualEstoque() {
     const id = 'MANUAL-ESTOQUE-' + normalizarChaveMaquinaPositivo(principal) + '-' + Date.now().toString(36);
     controleMaquinasPositivo.push({
         id, modelo, maquinaPositivo:'',
-        registrarAuditoriaGeral('CADASTRO DE EQUIPAMENTO','Estoque TI',modelo+' / '+(serialMaquina||etiqueta),'Cadastro manual de equipamento.');
         serialMaquina, placaVoke:etiqueta, serialVoke:'', usuarioAtual:'', setor:'', centroCusto:'',
         status:'ESTOQUE_TI', origemRelatorio:false,
         historico:[{tipo:'CADASTRO_MANUAL_ESTOQUE',usuario:'',setor:'',dataHora:new Date().toISOString().slice(0,10),observacao:'Equipamento cadastrado no estoque com modelo, SN da máquina e etiqueta.'}]
     });
+    registrarAuditoriaGeral('CADASTRO DE EQUIPAMENTO','Estoque TI',modelo+' / '+(serialMaquina||etiqueta),'Cadastro manual de equipamento.');
     salvarControleMaquinasPositivo();
     atualizarControleMaquinasPositivo();
     alternarListaMaquinasPositivo('estoque');
