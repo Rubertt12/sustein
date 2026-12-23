@@ -3859,6 +3859,7 @@
             return;
         }
         document.getElementById('busca').value = '';
+        window.termosBuscaLoteAtuais = termos;
         buscar(true, termos);
     }
 
@@ -3899,6 +3900,7 @@
                     return !isExchanged && !isInQueue;
                 });
             } else if (Array.isArray(termosEmLote) && termosEmLote.length) {
+                window.termosBuscaLoteAtuais = termosEmLote;
                 const todosAtivos = await db.ativos.toArray();
                 resultados = todosAtivos.filter(item =>
                     termosEmLote.some(buscaIndividual => ativoCorrespondeBuscaFlexivel(item, buscaIndividual))
@@ -3965,7 +3967,10 @@
             filtros.id = 'filtrosStatusBuscaAtivos';
             filtros.className = 'asset-search-status-filters';
             filtros.innerHTML = `
-                <button type="button" class="asset-status-filter active" data-status-filter="disponivel">
+                <button type="button" class="asset-status-filter active" data-status-filter="todos">
+                    <span>Todos</span><strong data-status-count="todos">0</strong>
+                </button>
+                <button type="button" class="asset-status-filter" data-status-filter="disponivel">
                     <span>Disponíveis</span><strong data-status-count="disponivel">0</strong>
                 </button>
                 <button type="button" class="asset-status-filter" data-status-filter="trocado">
@@ -3986,7 +3991,7 @@
                     sugestoesUl.dataset.statusFilter = filtro;
                     aplicarFiltroStatusSugestoesAtivos(sugestoesUl);
                 });
-                button.setAttribute('aria-pressed', String(button.dataset.statusFilter === 'disponivel'));
+                button.setAttribute('aria-pressed', String(button.dataset.statusFilter === 'todos'));
             });
         }
 
@@ -4033,11 +4038,18 @@
             li.dataset.status = statusFiltro;
             if (modoLote) {
                 li.classList.add('asset-batch-item');
+                const termoCorrespondente = (window.termosBuscaLoteAtuais || []).find(termo => ativoCorrespondeBuscaFlexivel(ativo, termo)) || '';
                 const informacoes = document.createElement('div');
                 informacoes.className = 'asset-batch-item-info';
                 const nome = document.createElement('strong');
                 nome.className = 'asset-batch-item-name';
                 nome.textContent = usr;
+                if (termoCorrespondente) {
+                    const origemBusca = document.createElement('span');
+                    origemBusca.className = 'asset-batch-query-label';
+                    origemBusca.textContent = 'Busca: ' + termoCorrespondente;
+                    informacoes.appendChild(origemBusca);
+                }
                 const identificadores = document.createElement('div');
                 identificadores.className = 'asset-batch-identifiers';
                 const placaInfo = document.createElement('span');
@@ -4086,14 +4098,15 @@
             sugestoesUl.appendChild(li);
         });
 
+        filtros.querySelector('[data-status-count="todos"]').textContent = listaAtivos.length;
         filtros.querySelector('[data-status-count="disponivel"]').textContent = totalDisponiveis;
         filtros.querySelector('[data-status-count="trocado"]').textContent = totalTrocados;
         filtros.querySelector('[data-status-count="agendado"]').textContent = totalAgendados;
 
         // Ao fazer uma nova busca, inicia mostrando os equipamentos disponíveis.
-        sugestoesUl.dataset.statusFilter = 'disponivel';
+        sugestoesUl.dataset.statusFilter = 'todos';
         filtros.querySelectorAll('[data-status-filter]').forEach(button => {
-            const ativo = button.dataset.statusFilter === 'disponivel';
+            const ativo = button.dataset.statusFilter === 'todos';
             button.classList.toggle('active', ativo);
             button.setAttribute('aria-pressed', String(ativo));
         });
@@ -4123,10 +4136,10 @@
 
     function aplicarFiltroStatusSugestoesAtivos(lista) {
         if (!lista) return;
-        const filtro = lista.dataset.statusFilter || 'disponivel';
+        const filtro = lista.dataset.statusFilter || 'todos';
         let visiveis = 0;
         lista.querySelectorAll('li[data-status]').forEach(item => {
-            const mostrar = item.dataset.status === filtro;
+            const mostrar = filtro === 'todos' || item.dataset.status === filtro;
             item.hidden = !mostrar;
             if (mostrar) visiveis++;
         });
@@ -4139,9 +4152,11 @@
                 vazio.className = 'asset-search-empty';
                 lista.appendChild(vazio);
             }
-            vazio.textContent = filtro === 'disponivel'
-                ? 'Nenhum ativo disponível encontrado.'
-                : filtro === 'agendado'
+            vazio.textContent = filtro === 'todos'
+                ? 'Nenhum equipamento foi encontrado para os termos informados.'
+                : filtro === 'disponivel'
+                    ? 'Nenhum ativo disponível encontrado.'
+                    : filtro === 'agendado'
                     ? 'Nenhum ativo agendado encontrado.'
                     : 'Nenhum ativo com troca efetuada encontrado.';
             vazio.hidden = false;
