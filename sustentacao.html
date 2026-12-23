@@ -3919,7 +3919,7 @@
                 showModalAdicionarAtivoNaoEncontrado(termo);
                 return;
             }
-            exibirListaSugestoesAtivos(resultados);
+            exibirListaSugestoesAtivos(resultados, Array.isArray(termosEmLote) && termosEmLote.length > 0);
         } finally {
             searchBtn.disabled = false;
             searchBtn.innerHTML = originalIcon;
@@ -3931,15 +3931,25 @@
         const sugestoesUl = document.getElementById('sugestoesBuscaAtivos');
         const buscaInput = document.getElementById('busca');
         const filtrosStatus = document.getElementById('filtrosStatusBuscaAtivos');
-        if (sugestoesUl && e.target !== buscaInput && !sugestoesUl.contains(e.target) && !(filtrosStatus && filtrosStatus.contains(e.target))) {
+        const painelResultadosLote = document.getElementById('painelResultadosBuscaLote');
+        if (sugestoesUl && e.target !== buscaInput && !sugestoesUl.contains(e.target) && !(filtrosStatus && filtrosStatus.contains(e.target)) && !(painelResultadosLote && painelResultadosLote.contains(e.target))) {
             sugestoesUl.style.display = 'none';
             if (filtrosStatus) filtrosStatus.style.display = 'none';
         }
     });
 
-    function exibirListaSugestoesAtivos(listaAtivos) {
+    function exibirListaSugestoesAtivos(listaAtivos, modoLote = false) {
         const searchBox = document.querySelector('#panel-registrar-troca .search-box');
         if (!searchBox) return;
+
+        let painelLote = document.getElementById('painelResultadosBuscaLote');
+        if (!painelLote) {
+            painelLote = document.createElement('section');
+            painelLote.id = 'painelResultadosBuscaLote';
+            painelLote.className = 'asset-batch-results-panel';
+            painelLote.innerHTML = '<div class="asset-batch-results-heading"><div><strong>Resultados da busca em lote</strong><small>Confira os equipamentos encontrados e sua situação.</small></div><span class="asset-batch-results-total"></span></div>';
+            searchBox.insertAdjacentElement('afterend', painelLote);
+        }
 
         let sugestoesUl = document.getElementById('sugestoesBuscaAtivos');
         if (!sugestoesUl) {
@@ -4016,12 +4026,40 @@
 
             li.classList.add(statusClass);
             li.dataset.status = statusFiltro;
-            li.innerHTML = `<strong>${usr}</strong> — Placa: ${plc} | Serial: ${srl} <span class="suggestion-status-badge">${statusText}</span>`;
-            li.onclick = () => {
-                selecionarAtivoEncontrado(ativo);
-                sugestoesUl.style.display = 'none';
-                filtros.style.display = 'none';
-            };
+            if (modoLote) {
+                li.classList.add('asset-batch-item');
+                const informacoes = document.createElement('div');
+                informacoes.className = 'asset-batch-item-info';
+                const nome = document.createElement('strong');
+                nome.className = 'asset-batch-item-name';
+                nome.textContent = usr;
+                const identificadores = document.createElement('div');
+                identificadores.className = 'asset-batch-identifiers';
+                const placaInfo = document.createElement('span');
+                placaInfo.textContent = 'Placa: ' + plc;
+                const serialInfo = document.createElement('span');
+                serialInfo.textContent = 'Serial: ' + srl;
+                identificadores.append(placaInfo, serialInfo);
+                informacoes.append(nome, identificadores);
+                const acoes = document.createElement('div');
+                acoes.className = 'asset-batch-item-actions';
+                const situacao = document.createElement('span');
+                situacao.className = 'suggestion-status-badge';
+                situacao.textContent = statusText;
+                acoes.appendChild(situacao);
+                li.append(informacoes, acoes);
+                li.addEventListener('click', () => {
+                    selecionarAtivoEncontrado(ativo);
+                    painelLote.style.display = 'none';
+                });
+            } else {
+                li.innerHTML = `<strong>${usr}</strong> — Placa: ${plc} | Serial: ${srl} <span class="suggestion-status-badge">${statusText}</span>`;
+                li.onclick = () => {
+                    selecionarAtivoEncontrado(ativo);
+                    sugestoesUl.style.display = 'none';
+                    filtros.style.display = 'none';
+                };
+            }
 
             // Na busca em lote, cada ativo disponível pode ser enviado diretamente ao fluxo de agendamento.
             if (statusFiltro === 'disponivel') {
@@ -4029,7 +4067,7 @@
                 botaoAgendar.type = 'button';
                 botaoAgendar.className = 'ms-btn ms-btn-sm ms-btn-success asset-batch-schedule-btn';
                 botaoAgendar.textContent = 'Agendar';
-                botaoAgendar.style.marginLeft = '10px';
+                botaoAgendar.classList.add('asset-batch-schedule-btn');
                 botaoAgendar.addEventListener('click', (evento) => {
                     evento.preventDefault();
                     evento.stopPropagation();
@@ -4053,8 +4091,25 @@
         });
 
         aplicarFiltroStatusSugestoesAtivos(sugestoesUl);
-        filtros.style.display = 'grid';
-        sugestoesUl.style.display = 'block';
+        if (modoLote) {
+            painelLote.classList.add('is-visible');
+            painelLote.style.display = 'block';
+            const total = painelLote.querySelector('.asset-batch-results-total');
+            if (total) total.textContent = listaAtivos.length + ' encontrado(s)';
+            filtros.style.position = 'static';
+            filtros.style.display = 'grid';
+            sugestoesUl.style.position = 'static';
+            sugestoesUl.style.display = 'grid';
+            painelLote.append(filtros, sugestoesUl);
+        } else {
+            painelLote.classList.remove('is-visible');
+            painelLote.style.display = 'none';
+            filtros.style.position = '';
+            sugestoesUl.style.position = '';
+            searchBox.append(filtros, sugestoesUl);
+            filtros.style.display = 'grid';
+            sugestoesUl.style.display = 'block';
+        }
     }
 
     function aplicarFiltroStatusSugestoesAtivos(lista) {
