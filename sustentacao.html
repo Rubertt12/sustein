@@ -8144,7 +8144,7 @@ async function prepararImportacaoEstoque(event) {
             const serialMaquina = ler(colSerialMaquina).toUpperCase();
             const etiqueta = ler(colEtiqueta).toUpperCase();
             const identificadores = [serialMaquina,etiqueta].map(normalizarChaveMaquinaPositivo).filter(Boolean);
-            if (!modelo || !identificadores.length) { invalidos++; continue; }
+            if (!modelo) { invalidos++; continue; }
             if (identificadores.some(id => existentes.has(id))) { duplicados++; continue; }
             identificadores.forEach(id => existentes.add(id));
             novos.push({modelo,serialMaquina,etiqueta});
