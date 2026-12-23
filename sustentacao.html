@@ -8250,12 +8250,12 @@ function renderizarListaControlePositivo() {
         const listaPagina = lista.slice(inicio, inicio + PAGINACAO_MAQUINAS_POR_PAGINA);
         const ehAbaEstoque=abaControlePositivoAtual==='estoque';
         head.innerHTML=ehAbaEstoque
-            ? '<tr><th>Modelo</th><th>SN da máquina</th><th>Etiqueta</th><th>Ações</th></tr>'
+            ? '<tr><th>SN da máquina</th><th>Etiqueta</th><th>Modelo</th><th>Ações</th></tr>'
             : '<tr><th>Modelo</th><th>SN da máquina</th><th>Placa Voke</th><th>SN Voke</th><th>Colaborador</th><th>Setor</th><th>Centro de custo</th><th>Ações</th></tr>';
         body.innerHTML=listaPagina.map(m=>{
             const indiceReal=controleMaquinasPositivo.indexOf(m);
             const acoes='<td><div class="machine-row-actions"><button type="button" class="machine-icon-btn machine-icon-btn-edit" title="Editar equipamento" aria-label="Editar equipamento" data-editar-indice="'+indiceReal+'"><span class="material-symbols-rounded">edit</span></button><button type="button" class="machine-icon-btn machine-icon-btn-delete" title="Remover da lista" aria-label="Remover da lista" data-excluir-maquina="1" data-excluir-indice="'+indiceReal+'"><span class="material-symbols-rounded">delete_outline</span></button></div></td>';
-            if(ehAbaEstoque) return '<tr><td><b>'+escaparControlePositivo(m.modelo||'-')+'</b></td><td>'+escaparControlePositivo(m.serialMaquina||'-')+'</td><td>'+escaparControlePositivo(m.placaVoke||m.serialVoke||'-')+'</td>'+acoes+'</tr>';
+            if(ehAbaEstoque) return '<tr><td>'+escaparControlePositivo(m.serialMaquina||'-')+'</td><td>'+escaparControlePositivo(m.placaVoke||m.serialVoke||'-')+'</td><td><b>'+escaparControlePositivo(m.modelo||'-')+'</b></td>'+acoes+'</tr>';
             return '<tr><td><b>'+escaparControlePositivo(m.modelo || m.maquinaPositivo || '-')+'</b></td><td>'+escaparControlePositivo(m.serialMaquina||'-')+'</td><td>'+escaparControlePositivo(m.placaVoke||'-')+'</td><td>'+escaparControlePositivo(m.serialVoke||'-')+'</td><td>'+escaparControlePositivo(m.usuarioAtual||'-')+'</td><td>'+escaparControlePositivo(m.setor||'-')+'</td><td><select class="machine-cc-select" data-cc-indice="'+indiceReal+'" aria-label="Centro de custo"><option value="">Selecionar CC...</option>'+[...new Set([...obterOpcoesCentroCusto(m.setor),String(m.centroCusto||'').trim()].filter(Boolean))].map(cc=>'<option value="'+escaparControlePositivo(cc)+'" '+(String(m.centroCusto||'').toUpperCase()===String(cc).toUpperCase()?'selected':'')+'>'+escaparControlePositivo(cc)+'</option>').join('')+'<option value="__NOVO_CC__">+ Cadastrar novo CC</option></select></td>'+acoes+'</tr>';
         }).join('');
         linhas=lista;
