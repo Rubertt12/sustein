@@ -8212,6 +8212,7 @@ async function registrarDevolucaoPositivo() {
 }
 function entregarMaquinaEstoquePositivo() {
     const select=document.getElementById('estoqueMaquina');
+    if(!select || !select.value) return showToast('Selecione uma máquina disponível no Estoque TI.','warning');
     const indice=Number(select.value);
     const maquina=Number.isInteger(indice) ? controleMaquinasPositivo[indice] : null;
     if(!maquina || maquina.status!=='ESTOQUE_TI') return showToast('Selecione uma máquina disponível no Estoque TI.','warning');
