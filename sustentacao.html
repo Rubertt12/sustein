@@ -2651,7 +2651,7 @@
     }
 
     function obterRegistrosComputadoresRelatorio() {
-        const registros = trocasRealizadas.map((item, index) => ({ ...item, __importado: false, __trocaIndex: index })).filter(item=>!registroEstaExcluidoGlobalmente(item));
+        const registros = trocasRealizadas.map((item, index) => ({ ...item, __importado: false, __trocaIndex: index })).filter(item=>!window.registroEstaExcluidoGlobalmente(item));
         const ids = new Set(registros.flatMap(item => [item.placaVoke, item.serialVoke, item.maquinaPositivo].map(normalizarIdentificadorImportacao)).filter(Boolean));
         inventarioImportadoRelatorioCache.forEach(item => {
             const chaves = Object.keys(item || {});
@@ -2730,7 +2730,7 @@
     function obterEntregasMaquinasRelatorio() {
         return trocasRealizadas
             .map((item,index)=>({...item,__trocaIndex:index}))
-            .filter(item => !registroEstaExcluidoGlobalmente(item) && String(item.status || '').normalize('NFD').replace(/[\\u0300-\\u036f]/g,'').toUpperCase().includes('ENTREGA DE MAQUINA'));
+            .filter(item => !window.registroEstaExcluidoGlobalmente(item) && String(item.status || '').normalize('NFD').replace(/[\\u0300-\\u036f]/g,'').toUpperCase().includes('ENTREGA DE MAQUINA'));
     }
 
     function atualizarTabelaEntregasMaquinas() {
@@ -5264,7 +5264,7 @@
         const end = endDate ? new Date(endDate) : null;
         if(end) end.setHours(23, 59, 59, 999);
 
-        const sourceArray = reportTabAtual === 'entregas' ? obterEntregasMaquinasRelatorio() : (reportTabAtual === 'computadores' ? obterRegistrosComputadoresRelatorio().filter(t => !String(t.status||'').normalize('NFD').replace(/[\\u0300-\\u036f]/g,'').toUpperCase().includes('ENTREGA DE MAQUINA')) : trocasMonitores.filter(t=>!registroEstaExcluidoGlobalmente(t)));
+        const sourceArray = reportTabAtual === 'entregas' ? obterEntregasMaquinasRelatorio() : (reportTabAtual === 'computadores' ? obterRegistrosComputadoresRelatorio().filter(t => !String(t.status||'').normalize('NFD').replace(/[\\u0300-\\u036f]/g,'').toUpperCase().includes('ENTREGA DE MAQUINA')) : trocasMonitores.filter(t=>!window.window.registroEstaExcluidoGlobalmente(t)));
 
         const dadosFiltrados = sourceArray.filter(t => {
             let textMatch;
@@ -7628,8 +7628,10 @@ function registroEstaExcluidoGlobalmente(registro) {
     const salvas=new Set(carregarExclusoesGlobais());
     return obterChavesExclusaoGlobal(registro).some(chave=>salvas.has(chave));
 }
+// Expõe explicitamente o helper para os demais blocos <script> do sistema.
+window.registroEstaExcluidoGlobalmente = registroEstaExcluidoGlobalmente;
 function maquinaEstaExcluidaRelatorio(maquina) {
-    return registroEstaExcluidoGlobalmente(maquina);
+    return window.registroEstaExcluidoGlobalmente(maquina);
 }
 function excluirMaquinaDaListaControle(idOuRegistro) {
     const maquina = idOuRegistro && typeof idOuRegistro === 'object'
