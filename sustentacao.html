@@ -551,8 +551,9 @@
             </div>
             <div class="lifecycle-card-content" id="lifecycleCadastroContent"><p style="color:var(--text-secondary);font-size:13px;margin:0 0 12px;">Use este cadastro para equipamentos que já estão guardados e ainda não aparecem no relatório de trocas.</p>
             <div class="grid-inputs">
+                <div class="input-group"><label for="estoqueManualModelo">Modelo</label><input id="estoqueManualModelo" type="text" placeholder="Ex.: Dell Latitude 5440" autocomplete="off"></div>
                 <div class="input-group"><label for="estoqueManualSN">SN da máquina</label><input id="estoqueManualSN" type="text" placeholder="Número de série do computador" autocomplete="off"></div>
-                <div class="input-group"><label for="estoqueManualPlaca">Etiqueta / Placa</label><input id="estoqueManualPlaca" type="text" placeholder="Número da etiqueta patrimonial" autocomplete="off"></div>
+                <div class="input-group"><label for="estoqueManualPlaca">Etiqueta</label><input id="estoqueManualPlaca" type="text" placeholder="Número da etiqueta patrimonial" autocomplete="off"></div>
             </div>
             <div class="action-container"><button class="ms-btn btn-success" onclick="adicionarMaquinaManualEstoque()"><span class="material-symbols-rounded">add</span> Cadastrar no Estoque TI</button></div>
             <div class="estoque-import-divider"><span>OU IMPORTAR EM LOTE</span></div>
@@ -560,7 +561,7 @@
                 <div class="estoque-import-copy">
                     <strong><span class="material-symbols-rounded">upload_file</span> Importar máquinas para o Estoque TI</strong>
                     <p>Selecione um arquivo TXT, CSV ou Excel (.xlsx/.xls). As máquinas serão cadastradas diretamente como disponíveis no estoque.</p>
-                    <small>Colunas aceitas: SN da máquina e Etiqueta (ou Placa Voke). Informe pelo menos um dos dois identificadores. Não inclua dados do colaborador nesta etapa.</small>
+                    <small>Colunas aceitas: Modelo, SN da máquina e Etiqueta (ou Placa Voke). Informe pelo menos o SN ou a etiqueta. Não inclua dados do colaborador nesta etapa.</small>
                 </div>
                 <div class="estoque-import-controls">
                     <input type="file" id="arquivoImportacaoEstoque" accept=".txt,.csv,.xls,.xlsx" onchange="prepararImportacaoEstoque(event)">
@@ -7935,12 +7936,12 @@ function renderizarListaControlePositivo() {
         const listaPagina = lista.slice(inicio, inicio + PAGINACAO_MAQUINAS_POR_PAGINA);
         const ehAbaEstoque=abaControlePositivoAtual==='estoque';
         head.innerHTML=ehAbaEstoque
-            ? '<tr><th>SN da máquina</th><th>Etiqueta</th><th>Ações</th></tr>'
+            ? '<tr><th>Modelo</th><th>SN da máquina</th><th>Etiqueta</th><th>Ações</th></tr>'
             : '<tr><th>Modelo</th><th>SN da máquina</th><th>Placa Voke</th><th>SN Voke</th><th>Colaborador</th><th>Setor</th><th>Centro de custo</th><th>Ações</th></tr>';
         body.innerHTML=listaPagina.map(m=>{
             const indiceReal=controleMaquinasPositivo.indexOf(m);
             const acoes='<td><div class="machine-row-actions"><button type="button" class="machine-icon-btn machine-icon-btn-edit" title="Editar equipamento" aria-label="Editar equipamento" data-editar-indice="'+indiceReal+'"><span class="material-symbols-rounded">edit</span></button><button type="button" class="machine-icon-btn machine-icon-btn-delete" title="Remover da lista" aria-label="Remover da lista" data-excluir-maquina="1" data-excluir-indice="'+indiceReal+'"><span class="material-symbols-rounded">delete_outline</span></button></div></td>';
-            if(ehAbaEstoque) return '<tr><td>'+escaparControlePositivo(m.serialMaquina||'-')+'</td><td>'+escaparControlePositivo(m.placaVoke||m.serialVoke||'-')+'</td>'+acoes+'</tr>';
+            if(ehAbaEstoque) return '<tr><td><b>'+escaparControlePositivo(m.modelo||'-')+'</b></td><td>'+escaparControlePositivo(m.serialMaquina||'-')+'</td><td>'+escaparControlePositivo(m.placaVoke||m.serialVoke||'-')+'</td>'+acoes+'</tr>';
             return '<tr><td><b>'+escaparControlePositivo(m.modelo || m.maquinaPositivo || '-')+'</b></td><td>'+escaparControlePositivo(m.serialMaquina||'-')+'</td><td>'+escaparControlePositivo(m.placaVoke||'-')+'</td><td>'+escaparControlePositivo(m.serialVoke||'-')+'</td><td>'+escaparControlePositivo(m.usuarioAtual||'-')+'</td><td>'+escaparControlePositivo(m.setor||'-')+'</td><td><select class="machine-cc-select" data-cc-indice="'+indiceReal+'" aria-label="Centro de custo"><option value="">Selecionar CC...</option>'+[...new Set([...obterOpcoesCentroCusto(m.setor),String(m.centroCusto||'').trim()].filter(Boolean))].map(cc=>'<option value="'+escaparControlePositivo(cc)+'" '+(String(m.centroCusto||'').toUpperCase()===String(cc).toUpperCase()?'selected':'')+'>'+escaparControlePositivo(cc)+'</option>').join('')+'<option value="__NOVO_CC__">+ Cadastrar novo CC</option></select></td>'+acoes+'</tr>';
         }).join('');
         linhas=lista;
@@ -7997,11 +7998,11 @@ function editarMaquinaControlePositivo(idOuRegistro) {
     const emEstoque=maquina.status==='ESTOQUE_TI';
     const ehPositivo=String(maquina.modelo||maquina.maquinaPositivo||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toUpperCase().includes('POSITIVO');
     const secaoIdentificacao=emEstoque
-        ? '<div class="machine-form-section"><div class="machine-form-title"><span class="material-symbols-rounded">memory</span><div><strong>Identificação no estoque</strong><small>Somente número de série e etiqueta</small></div></div><div class="machine-form-grid">'+campo('editMaquinaSN','SN da máquina',maquina.serialMaquina,'Número de série')+campo('editMaquinaPlaca','Etiqueta',maquina.placaVoke||maquina.serialVoke,'Etiqueta patrimonial')+'</div></div>'
+        ? '<div class="machine-form-section"><div class="machine-form-title"><span class="material-symbols-rounded">memory</span><div><strong>Identificação no estoque</strong><small>Modelo, número de série e etiqueta</small></div></div><div class="machine-form-grid">'+campo('editMaquinaModelo','Modelo',maquina.modelo,'Ex.: Dell Latitude 5440')+campo('editMaquinaSN','SN da máquina',maquina.serialMaquina,'Número de série')+campo('editMaquinaPlaca','Etiqueta',maquina.placaVoke||maquina.serialVoke,'Etiqueta patrimonial')+'</div></div>'
         : '<div class="machine-form-section"><div class="machine-form-title"><span class="material-symbols-rounded">memory</span><div><strong>Identificação do equipamento</strong><small>Dados físicos e patrimoniais</small></div></div><div class="machine-form-grid">'+campo('editMaquinaModelo','Modelo / marca',maquina.modelo||maquina.maquinaPositivo,'Ex.: Positivo Master')+campo('editMaquinaSN','SN da máquina',maquina.serialMaquina,'Número de série')+campo('editMaquinaPlaca','Placa Voke',maquina.placaVoke,'Placa patrimonial')+campo('editMaquinaSerialVoke','SN Voke',maquina.serialVoke,'Serial Voke')+'</div></div>';
     const secaoVinculo=emEstoque?'':'<div class="machine-form-section"><div class="machine-form-title"><span class="material-symbols-rounded">person</span><div><strong>Vínculo e alocação</strong><small>Responsável, setor e centro de custo</small></div></div><div class="machine-form-grid">'+campo('editMaquinaColaborador','Colaborador',maquina.usuarioAtual,'Nome do colaborador')+campo('editMaquinaSetor','Setor',maquina.setor,'Setor / departamento')+campo('editMaquinaCentroCusto','Centro de custo (CC)',maquina.centroCusto,'Código do centro de custo',true)+'</div></div>';
     modal.innerHTML='<section class="machine-dialog machine-dialog-edit" role="dialog" aria-modal="true" aria-labelledby="tituloEditarMaquina">'+
-        '<header class="machine-dialog-top"><div class="machine-dialog-icon edit"><span class="material-symbols-rounded">edit_square</span></div><div class="machine-dialog-heading"><span class="machine-dialog-eyebrow">CADASTRO DO EQUIPAMENTO</span><h3 id="tituloEditarMaquina">Editar máquina</h3><p>'+(emEstoque?'No estoque, mantenha somente o SN e a etiqueta.':'Atualize os dados do ativo e do colaborador vinculado.')+'</p></div><button type="button" class="machine-dialog-close" data-fechar aria-label="Fechar"><span class="material-symbols-rounded">close</span></button></header>'+
+        '<header class="machine-dialog-top"><div class="machine-dialog-icon edit"><span class="material-symbols-rounded">edit_square</span></div><div class="machine-dialog-heading"><span class="machine-dialog-eyebrow">CADASTRO DO EQUIPAMENTO</span><h3 id="tituloEditarMaquina">Editar máquina</h3><p>'+(emEstoque?'No estoque, mantenha o modelo, o SN e a etiqueta.':'Atualize os dados do ativo e do colaborador vinculado.')+'</p></div><button type="button" class="machine-dialog-close" data-fechar aria-label="Fechar"><span class="material-symbols-rounded">close</span></button></header>'+
         '<div class="machine-dialog-asset"><span class="material-symbols-rounded">devices</span><div><strong>'+esc(maquina.modelo||maquina.maquinaPositivo||'Equipamento')+'</strong><small>'+(emEstoque?'Aguardando entrega':'')+'</small></div><span class="machine-status-pill">'+(emEstoque?'ESTOQUE TI':'EM USO')+'</span></div>'+
         secaoIdentificacao+secaoVinculo+
         '<footer class="machine-dialog-actions"><button type="button" class="machine-btn machine-btn-quiet" data-cancelar>Cancelar</button><button type="button" class="machine-btn machine-btn-primary" data-salvar><span class="material-symbols-rounded">save</span> Salvar alterações</button></footer>'+
@@ -8020,7 +8021,7 @@ function editarMaquinaControlePositivo(idOuRegistro) {
     modal.addEventListener('click',e=>{if(e.target===modal)fecharComLimpeza();});
     modal.querySelector('[data-salvar]').addEventListener('click',()=>{
         const ler=id=>modal.querySelector('#'+id).value.trim();
-        const modelo=emEstoque?'Equipamento':ler('editMaquinaModelo');
+        const modelo=ler('editMaquinaModelo');
         const serialMaquina=ler('editMaquinaSN').toUpperCase();
         const placaVoke=ler('editMaquinaPlaca').toUpperCase();
         const serialVoke=emEstoque?'':ler('editMaquinaSerialVoke').toUpperCase();
@@ -8028,7 +8029,7 @@ function editarMaquinaControlePositivo(idOuRegistro) {
         const setor=emEstoque?'':ler('editMaquinaSetor').toUpperCase();
         const centroCusto=emEstoque?'':ler('editMaquinaCentroCusto').toUpperCase();
         const ehPositivoNovo=!emEstoque && String(modelo).normalize('NFD').replace(/[\u0300-\u036f]/g,'').toUpperCase().includes('POSITIVO');
-        if(!emEstoque&&!modelo){showToast('Informe o modelo ou a marca.','warning');return;}
+        if(!modelo){showToast('Informe o modelo ou a marca.','warning');return;}
         if(!serialMaquina&&!placaVoke&&!serialVoke){showToast('Informe o SN da máquina ou a etiqueta.','warning');return;}
         maquina.modelo=modelo.toUpperCase();
         maquina.serialMaquina=serialMaquina;
@@ -8059,24 +8060,26 @@ function editarMaquinaControlePositivo(idOuRegistro) {
 }
 window.editarMaquinaControlePositivo = editarMaquinaControlePositivo;
 function adicionarMaquinaManualEstoque() {
+    const modelo = document.getElementById('estoqueManualModelo').value.trim().toUpperCase();
     const serialMaquina = document.getElementById('estoqueManualSN').value.trim().toUpperCase();
     const etiqueta = document.getElementById('estoqueManualPlaca').value.trim().toUpperCase();
+    if (!modelo) return showToast('Informe o modelo da máquina.','warning');
     if (!serialMaquina && !etiqueta) return showToast('Informe o SN da máquina ou a etiqueta.','warning');
     const normalizados = [serialMaquina,etiqueta].filter(Boolean).map(normalizarChaveMaquinaPositivo);
-    const duplicada = controleMaquinasPositivo.find(m => obterIdentificadoresEstoque(m).some(v => normalizados.includes(v)));
-    if (duplicada) return showToast('Já existe uma máquina cadastrada com esse SN ou etiqueta.','warning');
+    const duplicada = controleMaquinasPositivo.find(m => maquinaContaComoDuplicidadeEstoque(m) && obterIdentificadoresEstoque(m).some(v => normalizados.includes(v)));
+    if (duplicada) return showToast('Já existe uma máquina ativa com esse SN ou etiqueta.','warning');
     const principal = serialMaquina || etiqueta;
-    const id = 'MANUAL-ESTOQUE-' + normalizarChaveMaquinaPositivo(principal);
+    const id = 'MANUAL-ESTOQUE-' + normalizarChaveMaquinaPositivo(principal) + '-' + Date.now().toString(36);
     controleMaquinasPositivo.push({
-        id, modelo:'Equipamento', maquinaPositivo:'',
+        id, modelo, maquinaPositivo:'',
         serialMaquina, placaVoke:etiqueta, serialVoke:'', usuarioAtual:'', setor:'', centroCusto:'',
         status:'ESTOQUE_TI', origemRelatorio:false,
-        historico:[{tipo:'CADASTRO_MANUAL_ESTOQUE',usuario:'',setor:'',dataHora:new Date().toISOString().slice(0,10),observacao:'Equipamento cadastrado no estoque somente com SN da máquina e etiqueta.'}]
+        historico:[{tipo:'CADASTRO_MANUAL_ESTOQUE',usuario:'',setor:'',dataHora:new Date().toISOString().slice(0,10),observacao:'Equipamento cadastrado no estoque com modelo, SN da máquina e etiqueta.'}]
     });
     salvarControleMaquinasPositivo();
     atualizarControleMaquinasPositivo();
     alternarListaMaquinasPositivo('estoque');
-    ['estoqueManualSN','estoqueManualPlaca'].forEach(id => document.getElementById(id).value='');
+    ['estoqueManualModelo','estoqueManualSN','estoqueManualPlaca'].forEach(id => document.getElementById(id).value='');
     showToast('Máquina cadastrada no Estoque TI.','success');
 }
 
@@ -8100,6 +8103,13 @@ function obterIdentificadoresEstoque(maquina) {
     return [maquina?.serialMaquina,maquina?.placaVoke,maquina?.serialVoke]
         .map(normalizarChaveMaquinaPositivo).filter(Boolean);
 }
+function maquinaContaComoDuplicidadeEstoque(maquina) {
+    return !!maquina && !maquina.excluidaDaLista && !maquinaEstaExcluidaRelatorio(maquina)
+        && ['ESTOQUE_TI','EM_USO'].includes(maquina.status);
+}
+function gerarIdNovoRegistroEstoque(prefixo, principal) {
+    return prefixo+'-'+normalizarChaveMaquinaPositivo(principal)+'-'+Date.now().toString(36)+'-'+Math.random().toString(36).slice(2,7);
+}
 async function prepararImportacaoEstoque(event) {
     const arquivo = event.target.files?.[0];
     if (!arquivo) return;
@@ -8119,30 +8129,32 @@ async function prepararImportacaoEstoque(event) {
         const linhas = XLSX.utils.sheet_to_json(primeiraAba, {defval:'', raw:false});
         if (!linhas.length) throw new Error('O arquivo está vazio ou não possui linhas de dados.');
         const chaves = Object.keys(linhas[0] || {});
+        const colModelo = obterColunaImportacaoEstoque(chaves, ['MODELO','MODELO DA MAQUINA','MODELO DO EQUIPAMENTO','MARCA E MODELO','MARCA MODELO','DESCRICAO DO EQUIPAMENTO','EQUIPAMENTO']);
         const colEtiqueta = obterColunaImportacaoEstoque(chaves, ['ETIQUETA','ETIQUETA PATRIMONIAL','ETIQUETA VOKE','PLACA VOKE','PLACA','PATRIMONIO','PATRIMONIO VOKE']);
         const colSerialMaquina = obterColunaImportacaoEstoque(chaves, ['SN DA MAQUINA','SN MAQUINA','SERIAL DA MAQUINA','SERIAL MAQUINA','SERIAL DO COMPUTADOR','NUMERO DE SERIE','SERVICE TAG','SN','SERIAL'], [colEtiqueta].filter(Boolean));
         if (!colSerialMaquina && !colEtiqueta) throw new Error('Não encontrei as colunas SN da máquina ou Etiqueta. Use esses cabeçalhos na primeira linha.');
         const existentes = new Set();
-        controleMaquinasPositivo.forEach(maquina => obterIdentificadoresEstoque(maquina).forEach(id => existentes.add(id)));
+        controleMaquinasPositivo.filter(maquinaContaComoDuplicidadeEstoque).forEach(maquina => obterIdentificadoresEstoque(maquina).forEach(id => existentes.add(id)));
         const novos = [];
         let duplicados = 0, invalidos = 0;
         for (const linha of linhas) {
             const ler = coluna => coluna ? String(linha[coluna] ?? '').trim() : '';
+            const modelo = ler(colModelo).toUpperCase();
             const serialMaquina = ler(colSerialMaquina).toUpperCase();
             const etiqueta = ler(colEtiqueta).toUpperCase();
             const identificadores = [serialMaquina,etiqueta].map(normalizarChaveMaquinaPositivo).filter(Boolean);
             if (!identificadores.length) { invalidos++; continue; }
             if (identificadores.some(id => existentes.has(id))) { duplicados++; continue; }
             identificadores.forEach(id => existentes.add(id));
-            novos.push({serialMaquina,etiqueta});
+            novos.push({modelo,serialMaquina,etiqueta});
         }
         importacaoEstoquePendente = novos;
         mensagem.textContent = arquivo.name+' — '+linhas.length+' linha(s): '+novos.length+' nova(s), '+duplicados+' duplicada(s), '+invalidos+' inválida(s).';
         mensagem.className = 'estoque-import-message '+(novos.length?'is-success':'is-info');
         const amostra = novos.slice(0,8);
         preview.innerHTML = '<div class="estoque-import-counts"><strong>Novas: '+novos.length+'</strong><strong>Duplicadas: '+duplicados+'</strong><strong>Inválidas: '+invalidos+'</strong></div>'+
-            (amostra.length?'<div class="estoque-import-table-wrap"><table><thead><tr><th>SN da máquina</th><th>Etiqueta</th></tr></thead><tbody>'+
-            amostra.map(item=>'<tr>'+[item.serialMaquina,item.etiqueta].map(valor=>'<td>'+escaparControlePositivo(valor||'-')+'</td>').join('')+'</tr>').join('')+
+            (amostra.length?'<div class="estoque-import-table-wrap"><table><thead><tr><th>Modelo</th><th>SN da máquina</th><th>Etiqueta</th></tr></thead><tbody>'+
+            amostra.map(item=>'<tr>'+[item.modelo,item.serialMaquina,item.etiqueta].map(valor=>'<td>'+escaparControlePositivo(valor||'-')+'</td>').join('')+'</tr>').join('')+
             '</tbody></table></div><small>Prévia de '+amostra.length+' de '+novos.length+' máquinas que serão cadastradas no Estoque TI.</small>':'<p>Nenhuma máquina nova para importar.</p>');
         preview.hidden = false;
         confirmar.disabled = novos.length === 0;
@@ -8160,7 +8172,7 @@ function confirmarImportacaoEstoque() {
     if (!importacaoEstoquePendente.length) return;
     confirmar.disabled = true;
     const identificadoresAtuais = new Set();
-    controleMaquinasPositivo.forEach(maquina => obterIdentificadoresEstoque(maquina).forEach(id => identificadoresAtuais.add(id)));
+    controleMaquinasPositivo.filter(maquinaContaComoDuplicidadeEstoque).forEach(maquina => obterIdentificadoresEstoque(maquina).forEach(id => identificadoresAtuais.add(id)));
     const dataHoje = new Date().toISOString().slice(0,10);
     const adicionadas = [];
     let duplicadas = 0;
@@ -8170,12 +8182,12 @@ function confirmarImportacaoEstoque() {
         identificadores.forEach(id => identificadoresAtuais.add(id));
         const principal = item.serialMaquina || item.etiqueta;
         adicionadas.push({
-            id:'IMPORT-ESTOQUE-'+normalizarChaveMaquinaPositivo(principal),
-            modelo:'Equipamento',maquinaPositivo:'',
+            id:gerarIdNovoRegistroEstoque('IMPORT-ESTOQUE',principal),
+            modelo:item.modelo||'',maquinaPositivo:'',
             serialMaquina:item.serialMaquina,placaVoke:item.etiqueta,serialVoke:'',
             centroCusto:'',usuarioAtual:'',setor:'',
             status:'ESTOQUE_TI',origemRelatorio:false,
-            historico:[{tipo:'IMPORTACAO_ESTOQUE',usuario:'',setor:'',dataHora:dataHoje,observacao:'Equipamento importado para o Estoque TI somente com SN da máquina e etiqueta.'}]
+            historico:[{tipo:'IMPORTACAO_ESTOQUE',usuario:'',setor:'',dataHora:dataHoje,observacao:'Equipamento importado para o Estoque TI com modelo, SN da máquina e etiqueta.'}]
         });
     });
     controleMaquinasPositivo.push(...adicionadas);
@@ -8223,7 +8235,7 @@ function entregarMaquinaEstoquePositivo() {
     modal.className='machine-dialog-backdrop';
     modal.innerHTML='<section class="machine-dialog" role="dialog" aria-modal="true" aria-labelledby="tituloEntregaEstoque">'+
         '<header class="machine-dialog-top"><div class="machine-dialog-icon edit"><span class="material-symbols-rounded">assignment_ind</span></div><div class="machine-dialog-heading"><span class="machine-dialog-eyebrow">DESTINO DO EQUIPAMENTO</span><h3 id="tituloEntregaEstoque">Registrar entrega de máquina</h3><p>Informe quem receberá o equipamento. Esses dados irão para o relatório como entrega, não como troca.</p></div><button type="button" class="machine-dialog-close" data-fechar aria-label="Fechar"><span class="material-symbols-rounded">close</span></button></header>'+
-        '<div class="machine-dialog-asset"><span class="material-symbols-rounded">devices</span><div><strong>SN: '+esc(maquina.serialMaquina||'Não informado')+'</strong><small>Etiqueta: '+esc(maquina.placaVoke||maquina.serialVoke||'Não informada')+'</small></div><span class="machine-status-pill">ESTOQUE TI</span></div>'+
+        '<div class="machine-dialog-asset"><span class="material-symbols-rounded">devices</span><div><strong>'+esc(maquina.modelo||'Modelo não informado')+'</strong><small>SN: '+esc(maquina.serialMaquina||'Não informado')+' · Etiqueta: '+esc(maquina.placaVoke||maquina.serialVoke||'Não informada')+'</small></div><span class="machine-status-pill">ESTOQUE TI</span></div>'+
         '<div class="machine-form-section"><div class="machine-form-title"><span class="material-symbols-rounded">person</span><div><strong>Dados do colaborador</strong><small>Informações obrigatórias para concluir a entrega</small></div></div><div class="machine-form-grid">'+
         '<div class="machine-field machine-field-wide"><label for="entregaEstoqueUsuario">Nome do usuário</label><input id="entregaEstoqueUsuario" type="text" placeholder="Nome completo do colaborador" autocomplete="off"></div>'+
         '<div class="machine-field"><label for="entregaEstoqueSetor">Setor</label><input id="entregaEstoqueSetor" type="text" placeholder="Setor / departamento"></div>'+
