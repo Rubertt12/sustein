@@ -2800,6 +2800,7 @@
             const data=modal.querySelector('#edEntregaData').value;
             if(!usuario||!setor||!centro||!data) return showToast('Preencha usuário, setor, centro de custo e data.','warning');
             entrega.usuario=usuario; entrega.setor=setor; entrega.centroCusto=centro; entrega.dataHora=data;
+            registrarAuditoriaGeral('EDIÇÃO DE ENTREGA','Entregas de máquinas',entrega.modelo||entrega.serialMaquina,'Entrega editada para '+usuario+'; setor '+setor+'; centro de custo '+centro+'.');
             const maquina=localizarMaquinaDaEntrega(entrega);
             if(maquina){maquina.usuarioAtual=usuario;maquina.setor=setor;maquina.centroCusto=centro;
                 const h=(maquina.historico||[]).find(x=>normalizarStatusMovimentacao(x.tipo)==='ENTREGA DE MAQUINA' && normalizarIdentificadorImportacao(x.usuario)===normalizarIdentificadorImportacao(usuario));
@@ -2822,6 +2823,7 @@
             salvarControleMaquinasPositivo();
         }
         trocasRealizadas.splice(index,1);salvarTudo();atualizarControleMaquinasPositivo();
+        registrarAuditoriaGeral('EXCLUSÃO DE ENTREGA','Entregas de máquinas',entrega.modelo||entrega.serialMaquina,'Entrega removida e equipamento devolvido ao estoque.');
         atualizarVisualizacaoRelatorio();await atualizarDashboard();
         const ok=await autoSaveReport();showToast(ok?'Entrega excluída e máquina devolvida ao Estoque TI.':'Entrega excluída localmente e máquina devolvida ao Estoque TI. Sincronize o relatório.','success');
     }
@@ -5208,6 +5210,7 @@
         };
         registrarEdicaoLocalTroca(registroOriginal, registroAtualizado);
         trocasRealizadas[indexEdicaoAtual] = registroAtualizado;
+        registrarAuditoriaGeral('EDIÇÃO DE TROCA','Relatório de computadores',registroAtualizado.usuario,'Registro de troca alterado.',registroOriginal,registroAtualizado);
         salvarTudo();
         atualizarVisualizacaoRelatorio();
         atualizarDashboard(); // Garante que o dashboard reflita a edição
@@ -5234,6 +5237,7 @@
         if(novoSetor) setoresCadastrados.add(novoSetor);
 
         trocasMonitores[indexEdicaoAtual] = {
+        const monitorAntes={...trocasMonitores[indexEdicaoAtual]};
             usuario: document.getElementById("editMonitorUsuario").value.toUpperCase(),
             setor: novoSetor,
             monitorAntigoSerial: document.getElementById("editMonitorAntigo").value.toUpperCase(),
@@ -5245,6 +5249,7 @@
         atualizarDashboard();
         atualizarSeletorSetores();
         document.getElementById("modalEdicaoMonitor").style.display = "none";
+        registrarAuditoriaGeral('EDIÇÃO DE MONITOR','Relatório de monitores',trocasMonitores[indexEdicaoAtual].usuario,'Troca de monitor editada.',monitorAntes,trocasMonitores[indexEdicaoAtual]);
         marcarComoDesincronizado();
         showToast("Registro de troca de monitor atualizado.", "success");
     }
@@ -5272,6 +5277,7 @@
             'Tem certeza que deseja remover este registro permanentemente?',
             () => {
                 trocasRealizadas.splice(index, 1);
+                registrarAuditoriaGeral('EXCLUSÃO DE TROCA','Relatório de computadores','Registro '+index,'Registro de troca removido.');
                 salvarTudo();
                 atualizarDashboard();
                 atualizarVisualizacaoRelatorio();
@@ -7685,6 +7691,7 @@ function excluirMaquinaDaListaControle(idOuRegistro) {
     modal.addEventListener('click',e=>{if(e.target===modal)fechar();});
     modal.querySelector('[data-confirmar]').addEventListener('click',()=>{
         maquina.excluidaDaLista=true;
+        registrarAuditoriaGeral('EXCLUSÃO DE EQUIPAMENTO','Estoque TI',maquina.modelo||maquina.serialMaquina,'Equipamento removido da lista operacional.');
         if(maquina.chaveOrigem){
             const chave=String(maquina.chaveOrigem);
             try{
@@ -8006,6 +8013,17 @@ function sincronizarMaquinasPositivoDoHistorico() {
     if (adicionadas || atualizadas || Object.keys(obterCentrosCustoPorSetor()).length) salvarControleMaquinasPositivo();
     return adicionadas;
 }
+const SUSTEIN_AUDITORIA_KEY='susteinAuditoriaGeral_v1';
+function registrarAuditoriaGeral(acao,entidade,identificador,detalhes,antes,depois){
+ try{
+  const lista=JSON.parse(localStorage.getItem(SUSTEIN_AUDITORIA_KEY)||'[]');
+  const ator=localStorage.getItem('susteinUsuarioAtual')||localStorage.getItem('usuarioLogado')||'Usuário do sistema';
+  lista.push({id:'AUD-'+Date.now().toString(36)+'-'+Math.random().toString(36).slice(2,8),tipo:String(acao||'AÇÃO').toLocaleUpperCase('pt-BR'),maquina:String(identificador||entidade||'Sistema'),usuario:ator,setor:'',dataHora:new Date().toISOString(),observacao:[entidade,detalhes,antes?'Antes: '+JSON.stringify(antes):'',depois?'Depois: '+JSON.stringify(depois):''].filter(Boolean).join(' | '),origem:'AUDITORIA_GERAL'});
+  localStorage.setItem(SUSTEIN_AUDITORIA_KEY,JSON.stringify(lista.slice(-5000)));
+ }catch(e){console.error('Falha ao registrar auditoria geral:',e);}
+}
+window.registrarAuditoriaGeral=registrarAuditoriaGeral;
+
 function atualizarControleMaquinasPositivo() {
     sincronizarMaquinasPositivoDoHistorico();
     const emUso = controleMaquinasPositivo.filter(m => m.status === 'EM_USO' && !maquinaEstaExcluidaRelatorio(m));
@@ -8047,6 +8065,7 @@ function renderizarListaControlePositivo() {
     if (abaControlePositivoAtual === 'historico') {
         head.innerHTML='<tr><th>Modelo / Máquina</th><th>Movimentação</th><th>Colaborador</th><th>Setor</th><th>Data</th><th>Detalhes</th></tr>';
         controleMaquinasPositivo.forEach(m => (m.historico || []).forEach(h => linhas.push({maquina:m.modelo || m.maquinaPositivo || '-',...h})));
+        try { const auditoria=JSON.parse(localStorage.getItem(SUSTEIN_AUDITORIA_KEY)||'[]'); if(Array.isArray(auditoria)) auditoria.forEach(h=>linhas.push({...h,maquina:h.maquina||'Sistema'})); } catch(e) { console.warn('Falha ao carregar auditoria:',e); }
         linhas.sort((a,b) => String(b.dataHora||'').localeCompare(String(a.dataHora||'')));
         const totalPaginasHistorico = Math.max(1, Math.ceil(linhas.length / PAGINACAO_MAQUINAS_POR_PAGINA));
         paginasControlePositivo.historico = Math.min(Math.max(1, paginasControlePositivo.historico || 1), totalPaginasHistorico);
@@ -8125,6 +8144,7 @@ function renderizarListaControlePositivo() {
             let cc=sel.value;
             if(cc==='__NOVO_CC__'){cc=window.prompt('Novo centro de custo para '+(registro.setor||'este setor')+':','');if(cc===null){renderizarListaControlePositivo();return;}cc=String(cc).trim().toLocaleUpperCase('pt-BR');if(!cc){renderizarListaControlePositivo();return;}cadastrarOpcaoCentroCusto(registro.setor,cc);}
             registro.centroCusto=cc;salvarControleMaquinasPositivo();
+            registrarAuditoriaGeral('ALTERAÇÃO DE CENTRO DE CUSTO','Estoque TI',registro.modelo||registro.serialMaquina,'Centro de custo alterado para '+(cc||'vazio')+'.');
             autoSaveReport().then(()=>showToast('CC atualizado somente para esta máquina.','success')).catch(()=>showToast('CC salvo localmente; não foi possível atualizar o relatório.','warning'));
             renderizarListaControlePositivo();
         }));
@@ -8221,6 +8241,7 @@ function editarMaquinaControlePositivo(idOuRegistro) {
         }
         maquina.historico=maquina.historico||[];
         maquina.historico.push({tipo:'EDICAO_CADASTRO',usuario:colaborador,setor,dataHora:new Date().toISOString().slice(0,10),observacao:'Cadastro do equipamento editado manualmente.'});
+        registrarAuditoriaGeral('EDIÇÃO DE EQUIPAMENTO','Estoque TI',maquina.modelo||maquina.serialMaquina,'Cadastro alterado.',null,{modelo:maquina.modelo,sn:maquina.serialMaquina,etiqueta:maquina.placaVoke,usuario:maquina.usuarioAtual,setor:maquina.setor,centroCusto:maquina.centroCusto});
         salvarControleMaquinasPositivo();
         atualizarControleMaquinasPositivo();
         fecharComLimpeza();
@@ -8247,6 +8268,7 @@ function adicionarMaquinaManualEstoque() {
     const id = 'MANUAL-ESTOQUE-' + normalizarChaveMaquinaPositivo(principal) + '-' + Date.now().toString(36);
     controleMaquinasPositivo.push({
         id, modelo, maquinaPositivo:'',
+        registrarAuditoriaGeral('CADASTRO DE EQUIPAMENTO','Estoque TI',modelo+' / '+(serialMaquina||etiqueta),'Cadastro manual de equipamento.');
         serialMaquina, placaVoke:etiqueta, serialVoke:'', usuarioAtual:'', setor:'', centroCusto:'',
         status:'ESTOQUE_TI', origemRelatorio:false,
         historico:[{tipo:'CADASTRO_MANUAL_ESTOQUE',usuario:'',setor:'',dataHora:new Date().toISOString().slice(0,10),observacao:'Equipamento cadastrado no estoque com modelo, SN da máquina e etiqueta.'}]
@@ -8390,6 +8412,7 @@ async function registrarDevolucaoPositivo() {
     const usuarioDevolucao=maquina.usuarioAtual||'';
     const setorDevolucao=maquina.setor||'';
     maquina.historico.push({tipo:'DEVOLUCAO',usuario:usuarioDevolucao,setor:setorDevolucao,centroCusto:maquina.centroCusto||'',dataHora:data,motivo,observacao});
+    registrarAuditoriaGeral('DEVOLUÇÃO','Estoque TI',maquina.modelo||maquina.serialMaquina,'Devolução de '+usuarioDevolucao+'; setor '+setorDevolucao+'; motivo '+(motivo||'')+'.');
     maquina.status='ESTOQUE_TI';
     maquina.usuarioAnterior=usuarioDevolucao;
     maquina.usuarioAtual='';
@@ -8465,6 +8488,7 @@ function entregarMaquinaEstoquePositivo() {
             dataHora:data
         };
         trocasRealizadas.unshift(registroEntrega);
+        registrarAuditoriaGeral('ENTREGA','Estoque TI',maquina.modelo||maquina.serialMaquina,'Entrega para '+usuario+'; setor '+setor+'; centro de custo '+centroCusto+'.');
         maquina.usuarioAtual=usuario;
         maquina.setor=setor;
         maquina.centroCusto=centroCusto;
@@ -8609,3 +8633,12 @@ document.addEventListener('DOMContentLoaded', () => {
 </style>
 </body>
 </html>
+<style id="sustein-centered-inventory-tables">
+#tabelaControlePositivo{width:100%;margin-inline:auto;border-collapse:separate;border-spacing:0}
+#tabelaControlePositivo thead th,#tabelaControlePositivo tbody td{text-align:center!important;vertical-align:middle!important}
+#tabelaControlePositivo thead th{white-space:normal}
+#tabelaControlePositivo tbody td .machine-row-actions{justify-content:center}
+#tabelaControlePositivo tbody td .machine-cc-select{margin-inline:auto;text-align:center;text-align-last:center}
+#tabelaControlePositivo tbody tr>*{padding-inline:12px}
+#tabelaControlePositivo tbody td{overflow-wrap:anywhere}
+</style>
