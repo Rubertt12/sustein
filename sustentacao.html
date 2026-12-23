@@ -7741,7 +7741,7 @@ function sincronizarMaquinasPositivoDoHistorico() {
         if (ehPositivo) serialMaquina = snPositivo || serialMaquina;
         const placaVoke = ehPositivo ? '' : obter(t, ['placaVoke','PLACA VOKE','Placa Voke','placa']);
         const serialVoke = ehPositivo ? '' : obter(t, ['serialVoke','SERIAL VOKE','Serial Voke','serial']);
-        const modelo = modeloOrigem || (ehPositivo ? 'Positivo' : 'Modelo não informado');
+        const modelo = ehEntregaEstoque ? 'Equipamento' : (modeloOrigem || (ehPositivo ? 'Positivo' : 'Modelo não informado'));
         const usuario = obter(t, ['usuario','Usuario','colaborador','nomeUsuario']);
         const setor = obter(t, ['setor','Setor','departamento']);
         const centroCustoRelatorio = obter(t, ['centroCusto','centro_custo','centro de custo','Centro de custo','CENTRO DE CUSTO','CC','centro custo']);
@@ -7994,20 +7994,17 @@ function editarMaquinaControlePositivo(idOuRegistro) {
     modal.className='machine-dialog-backdrop';
     const esc=escaparControlePositivo;
     const campo=(id,label,valor,placeholder,wide=false)=>'<div class="machine-field '+(wide?'machine-field-wide':'')+'"><label for="'+id+'">'+label+'</label><input id="'+id+'" type="text" value="'+esc(valor||'')+'" placeholder="'+(placeholder||'')+'" autocomplete="off"></div>';
+    const emEstoque=maquina.status==='ESTOQUE_TI';
     const ehPositivo=String(maquina.modelo||maquina.maquinaPositivo||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toUpperCase().includes('POSITIVO');
+    const secaoIdentificacao=emEstoque
+        ? '<div class="machine-form-section"><div class="machine-form-title"><span class="material-symbols-rounded">memory</span><div><strong>Identificação no estoque</strong><small>Somente número de série e etiqueta</small></div></div><div class="machine-form-grid">'+campo('editMaquinaSN','SN da máquina',maquina.serialMaquina,'Número de série')+campo('editMaquinaPlaca','Etiqueta',maquina.placaVoke||maquina.serialVoke,'Etiqueta patrimonial')+'</div></div>'
+        : '<div class="machine-form-section"><div class="machine-form-title"><span class="material-symbols-rounded">memory</span><div><strong>Identificação do equipamento</strong><small>Dados físicos e patrimoniais</small></div></div><div class="machine-form-grid">'+campo('editMaquinaModelo','Modelo / marca',maquina.modelo||maquina.maquinaPositivo,'Ex.: Positivo Master')+campo('editMaquinaSN','SN da máquina',maquina.serialMaquina,'Número de série')+campo('editMaquinaPlaca','Placa Voke',maquina.placaVoke,'Placa patrimonial')+campo('editMaquinaSerialVoke','SN Voke',maquina.serialVoke,'Serial Voke')+'</div></div>';
+    const secaoVinculo=emEstoque?'':'<div class="machine-form-section"><div class="machine-form-title"><span class="material-symbols-rounded">person</span><div><strong>Vínculo e alocação</strong><small>Responsável, setor e centro de custo</small></div></div><div class="machine-form-grid">'+campo('editMaquinaColaborador','Colaborador',maquina.usuarioAtual,'Nome do colaborador')+campo('editMaquinaSetor','Setor',maquina.setor,'Setor / departamento')+campo('editMaquinaCentroCusto','Centro de custo (CC)',maquina.centroCusto,'Código do centro de custo',true)+'</div></div>';
     modal.innerHTML='<section class="machine-dialog machine-dialog-edit" role="dialog" aria-modal="true" aria-labelledby="tituloEditarMaquina">'+
-        '<header class="machine-dialog-top"><div class="machine-dialog-icon edit"><span class="material-symbols-rounded">edit_square</span></div><div class="machine-dialog-heading"><span class="machine-dialog-eyebrow">CADASTRO DO EQUIPAMENTO</span><h3 id="tituloEditarMaquina">Editar máquina</h3><p>Atualize os dados do ativo e do colaborador vinculado.</p></div><button type="button" class="machine-dialog-close" data-fechar aria-label="Fechar"><span class="material-symbols-rounded">close</span></button></header>'+
-        '<div class="machine-dialog-asset"><span class="material-symbols-rounded">devices</span><div><strong>'+esc(maquina.modelo||maquina.maquinaPositivo||'Equipamento')+'</strong><small>'+esc(maquina.usuarioAtual||'Sem colaborador')+' · '+esc(maquina.setor||'Sem setor')+'</small></div><span class="machine-status-pill">'+(maquina.status==='ESTOQUE_TI'?'ESTOQUE TI':'EM USO')+'</span></div>'+
-        '<div class="machine-form-section"><div class="machine-form-title"><span class="material-symbols-rounded">memory</span><div><strong>Identificação do equipamento</strong><small>Dados físicos e patrimoniais</small></div></div><div class="machine-form-grid">'+
-        campo('editMaquinaModelo','Modelo / marca',maquina.modelo||maquina.maquinaPositivo,'Ex.: Positivo Master')+
-        campo('editMaquinaSN','SN da máquina',maquina.serialMaquina,'Número de série')+
-        campo('editMaquinaPlaca','Placa Voke',maquina.placaVoke,'Placa patrimonial')+
-        campo('editMaquinaSerialVoke','SN Voke',maquina.serialVoke,'Serial Voke')+
-        '</div></div><div class="machine-form-section"><div class="machine-form-title"><span class="material-symbols-rounded">person</span><div><strong>Vínculo e alocação</strong><small>Responsável, setor e centro de custo</small></div></div><div class="machine-form-grid">'+
-        campo('editMaquinaColaborador','Colaborador',maquina.usuarioAtual,'Nome do colaborador')+
-        campo('editMaquinaSetor','Setor',maquina.setor,'Setor / departamento')+
-        campo('editMaquinaCentroCusto','Centro de custo (CC)',maquina.centroCusto,'Código do centro de custo',true)+
-        '</div></div><footer class="machine-dialog-actions"><button type="button" class="machine-btn machine-btn-quiet" data-cancelar>Cancelar</button><button type="button" class="machine-btn machine-btn-primary" data-salvar><span class="material-symbols-rounded">save</span> Salvar alterações</button></footer>'+
+        '<header class="machine-dialog-top"><div class="machine-dialog-icon edit"><span class="material-symbols-rounded">edit_square</span></div><div class="machine-dialog-heading"><span class="machine-dialog-eyebrow">CADASTRO DO EQUIPAMENTO</span><h3 id="tituloEditarMaquina">Editar máquina</h3><p>'+(emEstoque?'No estoque, mantenha somente o SN e a etiqueta.':'Atualize os dados do ativo e do colaborador vinculado.')+'</p></div><button type="button" class="machine-dialog-close" data-fechar aria-label="Fechar"><span class="material-symbols-rounded">close</span></button></header>'+
+        '<div class="machine-dialog-asset"><span class="material-symbols-rounded">devices</span><div><strong>'+esc(maquina.modelo||maquina.maquinaPositivo||'Equipamento')+'</strong><small>'+(emEstoque?'Aguardando entrega':'')+'</small></div><span class="machine-status-pill">'+(emEstoque?'ESTOQUE TI':'EM USO')+'</span></div>'+
+        secaoIdentificacao+secaoVinculo+
+        '<footer class="machine-dialog-actions"><button type="button" class="machine-btn machine-btn-quiet" data-cancelar>Cancelar</button><button type="button" class="machine-btn machine-btn-primary" data-salvar><span class="material-symbols-rounded">save</span> Salvar alterações</button></footer>'+
         '</section>';
     document.body.appendChild(modal);
     const fechar=()=>modal.remove();
@@ -8023,28 +8020,29 @@ function editarMaquinaControlePositivo(idOuRegistro) {
     modal.addEventListener('click',e=>{if(e.target===modal)fecharComLimpeza();});
     modal.querySelector('[data-salvar]').addEventListener('click',()=>{
         const ler=id=>modal.querySelector('#'+id).value.trim();
-        const modelo=ler('editMaquinaModelo');
+        const modelo=emEstoque?'Equipamento':ler('editMaquinaModelo');
         const serialMaquina=ler('editMaquinaSN').toUpperCase();
         const placaVoke=ler('editMaquinaPlaca').toUpperCase();
-        const serialVoke=ler('editMaquinaSerialVoke').toUpperCase();
-        const colaborador=ler('editMaquinaColaborador').toUpperCase();
-        const setor=ler('editMaquinaSetor').toUpperCase();
-        const centroCusto=ler('editMaquinaCentroCusto').toUpperCase();
-        if(!modelo){showToast('Informe o modelo ou a marca.','warning');return;}
-        const ehPositivoNovo=String(modelo).normalize('NFD').replace(/[\u0300-\u036f]/g,'').toUpperCase().includes('POSITIVO');
-        if(ehPositivoNovo&&!serialMaquina){showToast('Informe o SN da máquina Positivo.','warning');return;}
-        if(!ehPositivoNovo&&!serialMaquina&&!placaVoke&&!serialVoke){showToast('Informe ao menos um identificador da máquina.','warning');return;}
+        const serialVoke=emEstoque?'':ler('editMaquinaSerialVoke').toUpperCase();
+        const colaborador=emEstoque?'':ler('editMaquinaColaborador').toUpperCase();
+        const setor=emEstoque?'':ler('editMaquinaSetor').toUpperCase();
+        const centroCusto=emEstoque?'':ler('editMaquinaCentroCusto').toUpperCase();
+        const ehPositivoNovo=!emEstoque && String(modelo).normalize('NFD').replace(/[\u0300-\u036f]/g,'').toUpperCase().includes('POSITIVO');
+        if(!emEstoque&&!modelo){showToast('Informe o modelo ou a marca.','warning');return;}
+        if(!serialMaquina&&!placaVoke&&!serialVoke){showToast('Informe o SN da máquina ou a etiqueta.','warning');return;}
         maquina.modelo=modelo.toUpperCase();
         maquina.serialMaquina=serialMaquina;
         maquina.placaVoke=ehPositivoNovo?'':placaVoke;
-        maquina.serialVoke=ehPositivoNovo?'':serialVoke;
+        maquina.serialVoke=serialVoke;
         maquina.tipoEquipamento=ehPositivoNovo?'POSITIVO':'VOKE';
         maquina.maquinaPositivo=ehPositivoNovo?serialMaquina:'';
-        maquina.usuarioAtual=colaborador;
-        maquina.setor=setor;
-        maquina.centroCusto=centroCusto;
-        persistirCentroCustoIndividual(maquina,centroCusto);
-        if(setor&&centroCusto)cadastrarOpcaoCentroCusto(setor,centroCusto);
+        if(!emEstoque){
+            maquina.usuarioAtual=colaborador;
+            maquina.setor=setor;
+            maquina.centroCusto=centroCusto;
+            persistirCentroCustoIndividual(maquina,centroCusto);
+            if(setor&&centroCusto)cadastrarOpcaoCentroCusto(setor,centroCusto);
+        }
         maquina.historico=maquina.historico||[];
         maquina.historico.push({tipo:'EDICAO_CADASTRO',usuario:colaborador,setor,dataHora:new Date().toISOString().slice(0,10),observacao:'Cadastro do equipamento editado manualmente.'});
         salvarControleMaquinasPositivo();
