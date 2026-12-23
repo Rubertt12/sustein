@@ -4097,6 +4097,7 @@
         });
 
         aplicarFiltroStatusSugestoesAtivos(sugestoesUl);
+        sugestoesUl.classList.toggle('asset-batch-list', modoLote);
         if (modoLote) {
             painelLote.classList.add('is-visible');
             painelLote.style.display = 'block';
