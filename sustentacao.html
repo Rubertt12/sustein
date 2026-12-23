@@ -397,6 +397,7 @@
                 </div>
                 <div class="report-tabs">
                     <button id="tab-computadores" class="report-tab-btn active" onclick="showReportTab('computadores')">Trocas de Computadores</button>
+                    <button id="tab-entregas" class="report-tab-btn" onclick="showReportTab('entregas')">Entregas de Máquinas</button>
                     <button id="tab-monitores" class="report-tab-btn" onclick="showReportTab('monitores')">Trocas de Monitores</button>
                     <button id="tab-inventario" class="report-tab-btn" style="display:none" onclick="showReportTab('inventario')">Inventário Importado</button>
                 </div>
@@ -439,6 +440,15 @@
                 <div id="gridContainer" class="grid-view-container" style="display: none;">
                     <!-- Os cartões da grade serão inseridos aqui -->
                 </div>
+            </div>
+            <div id="relatorioContainerEntregas" class="report-body" style="display:none;">
+                <div class="table-container">
+                    <table id="tabelaEntregasMaquinas">
+                        <thead><tr><th>Usuário</th><th>Modelo</th><th>SN da máquina</th><th>Etiqueta</th><th>Setor</th><th>Centro de custo</th><th>Data da entrega</th><th>Status</th></tr></thead>
+                        <tbody></tbody>
+                    </table>
+                </div>
+                <div id="emptyRelatorioEntregas" class="empty-state-box" style="display:none;padding:40px;"><p>Nenhuma entrega de máquina encontrada.</p></div>
             </div>
             <div id="relatorioContainerInventario" class="report-body" style="display:none;">
                 <div class="table-container">
@@ -2701,17 +2711,48 @@
     function showReportTab(tabName) {
         reportTabAtual = tabName;
         document.getElementById('tab-computadores').classList.toggle('active', tabName === 'computadores');
+        document.getElementById('tab-entregas').classList.toggle('active', tabName === 'entregas');
         document.getElementById('tab-monitores').classList.toggle('active', tabName === 'monitores');
         document.getElementById('tab-inventario').classList.toggle('active', tabName === 'inventario');
         document.getElementById('relatorioContainerComputadores').style.display = tabName === 'computadores' ? 'block' : 'none';
+        document.getElementById('relatorioContainerEntregas').style.display = tabName === 'entregas' ? 'block' : 'none';
         document.getElementById('relatorioContainerMonitores').style.display = tabName === 'monitores' ? 'block' : 'none';
         document.getElementById('relatorioContainerInventario').style.display = tabName === 'inventario' ? 'block' : 'none';
+        document.querySelector('.view-toggle-buttons').style.display = tabName === 'entregas' ? 'none' : 'flex';
         if (tabName === 'inventario') {
             paginaAtual = 1;
             carregarInventarioImportadoRelatorio();
         } else {
             filtrarRelatorio();
         }
+    }
+
+    function obterEntregasMaquinasRelatorio() {
+        return trocasRealizadas
+            .map((item,index)=>({...item,__trocaIndex:index}))
+            .filter(item => String(item.status || '').normalize('NFD').replace(/[\\u0300-\\u036f]/g,'').toUpperCase().includes('ENTREGA DE MAQUINA'));
+    }
+
+    function atualizarTabelaEntregasMaquinas() {
+        const tbody=document.querySelector('#tabelaEntregasMaquinas tbody');
+        const vazio=document.getElementById('emptyRelatorioEntregas');
+        if(!tbody||!vazio)return;
+        const {itens,total}=getDadosPaginados();
+        tbody.innerHTML='';
+        vazio.style.display=total?'none':'flex';
+        itens.forEach(t=>{
+            const row=document.createElement('tr');
+            row.innerHTML='<td><b>'+escaparHtmlImportacao(t.usuario||'-')+'</b></td>'+
+                '<td>'+escaparHtmlImportacao(t.modelo||t.modeloMaquina||t.maquinaPositivo||'-')+'</td>'+
+                '<td>'+escaparHtmlImportacao(t.serialMaquina||t.maquinaPositivo||'-')+'</td>'+
+                '<td>'+escaparHtmlImportacao(t.placaVoke||t.serialVoke||'-')+'</td>'+
+                '<td>'+escaparHtmlImportacao(t.setor||'-')+'</td>'+
+                '<td>'+escaparHtmlImportacao(t.centroCusto||'-')+'</td>'+
+                '<td>'+escaparHtmlImportacao(t.dataHora||'-')+'</td>'+
+                '<td>'+getStatusBadge('ENTREGA DE MÁQUINA')+'</td>';
+            tbody.appendChild(row);
+        });
+        renderizarPaginacao(total);
     }
 
     // --- RECOLHER / EXPANDIR CARDS INDIVIDUAIS DA DASHBOARD ---
@@ -5185,7 +5226,9 @@
     }
 
     function atualizarVisualizacaoRelatorio() {
-        if (reportTabAtual === 'computadores') {
+        if (reportTabAtual === 'entregas') {
+            atualizarTabelaEntregasMaquinas();
+        } else if (reportTabAtual === 'computadores') {
             if (visualizacaoAtual === 'tabela') {
                 atualizarTabelaVisual();
             } else {
@@ -5210,17 +5253,20 @@
         const end = endDate ? new Date(endDate) : null;
         if(end) end.setHours(23, 59, 59, 999);
 
-        const sourceArray = reportTabAtual === 'computadores' ? obterRegistrosComputadoresRelatorio() : trocasMonitores;
+        const sourceArray = reportTabAtual === 'entregas' ? obterEntregasMaquinasRelatorio() : (reportTabAtual === 'computadores' ? obterRegistrosComputadoresRelatorio().filter(t => !String(t.status||'').normalize('NFD').replace(/[\\u0300-\\u036f]/g,'').toUpperCase().includes('ENTREGA DE MAQUINA')) : trocasMonitores);
 
         const dadosFiltrados = sourceArray.filter(t => {
             let textMatch;
-            if (reportTabAtual === 'computadores') {
+            if (reportTabAtual === 'computadores' || reportTabAtual === 'entregas') {
                 textMatch = (
                     String(t.usuario || "").toUpperCase().includes(termoBuscaRelatorio) ||
                     String(t.placaVoke || "").toUpperCase().includes(termoBuscaRelatorio) ||
                     String(t.serialVoke || "").toUpperCase().includes(termoBuscaRelatorio) ||
                     String(t.maquinaPositivo || "").toUpperCase().includes(termoBuscaRelatorio) ||
-                    String(t.setor || "").toUpperCase().includes(termoBuscaRelatorio)
+                    String(t.setor || "").toUpperCase().includes(termoBuscaRelatorio) ||
+                    String(t.modelo || "").toUpperCase().includes(termoBuscaRelatorio) ||
+                    String(t.serialMaquina || "").toUpperCase().includes(termoBuscaRelatorio) ||
+                    String(t.centroCusto || "").toUpperCase().includes(termoBuscaRelatorio)
                 );
             } else { // monitores
                 textMatch = (
@@ -6126,7 +6172,11 @@
         // Inclui o inventário importado na mesma aba do relatório, sem duplicar
         // equipamentos já registrados como troca. Importação não inventa data de troca.
         const inventarioParaRelatorio = await db.ativosImportados.toArray();
-        const linhasComputadores = trocasRealizadas.map(t => [
+        const linhasEntregas = trocasRealizadas.filter(t => String(t.status||'').normalize('NFD').replace(/[\\u0300-\\u036f]/g,'').toUpperCase().includes('ENTREGA DE MAQUINA')).map(t => [
+            t.usuario, t.modelo || t.modeloMaquina || t.maquinaPositivo || '', t.serialMaquina || t.maquinaPositivo || '',
+            t.placaVoke || t.serialVoke || '', t.setor, obterCentroCustoPersistenteDaTroca(t), t.dataHora, 'ENTREGA DE MÁQUINA'
+        ]);
+        const linhasComputadores = trocasRealizadas.filter(t => !String(t.status||'').normalize('NFD').replace(/[\\u0300-\\u036f]/g,'').toUpperCase().includes('ENTREGA DE MAQUINA')).map(t => [
             t.usuario, t.placaVoke, t.serialVoke, t.maquinaPositivo, t.serialMaquina || '', t.setor,
             t.status || 'TROCA EFETUADA', t.dataHora, obterCentroCustoPersistenteDaTroca(t)
         ]);
@@ -6150,6 +6200,11 @@
             ['Usuário','Placa Voke','Serial Voke','Nova Máquina','SN da máquina','Setor','Status','Data/Hora','Centro de custo'],
             linhasComputadores,
             'Trocas Computadores'
+        );
+        criarAba(
+            ['Usuário','Modelo','SN da máquina','Etiqueta','Setor','Centro de custo','Data da entrega','Status'],
+            linhasEntregas,
+            'Entregas Maquinas'
         );
         criarAba(
             ['Usuário','Placa Voke','Serial Voke','Nome da Máquina','Data Agendamento','Hora Agendamento'],
@@ -6581,7 +6636,18 @@
         }
 
         let dadosParaExportar;
-        if (reportTabAtual === 'computadores') {
+        if (reportTabAtual === 'entregas') {
+            dadosParaExportar = dadosFiltrados.map(t => ({
+                "Usuário": t.usuario,
+                "Modelo": t.modelo || t.modeloMaquina || t.maquinaPositivo,
+                "SN da máquina": t.serialMaquina || t.maquinaPositivo,
+                "Etiqueta": t.placaVoke || t.serialVoke,
+                "Setor": t.setor,
+                "Centro de custo": t.centroCusto,
+                "Data da entrega": t.dataHora,
+                "Status": "ENTREGA DE MÁQUINA"
+            }));
+        } else if (reportTabAtual === 'computadores') {
             dadosParaExportar = dadosFiltrados.map(t => ({
                 "Usuário": t.usuario,
                 "Placa Voke": t.placaVoke,
@@ -8278,6 +8344,7 @@ function entregarMaquinaEstoquePositivo() {
             setor,centroCusto,
             status:'ENTREGA DE MÁQUINA',
             tipoRegistro:'ENTREGA_ESTOQUE',
+            modelo:maquina.modelo||'',
             dataHora:data
         };
         trocasRealizadas.unshift(registroEntrega);
