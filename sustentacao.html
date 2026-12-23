@@ -593,10 +593,37 @@
                 <button id="tab-positivo-estoque" class="report-tab-btn" onclick="alternarListaMaquinasPositivo('estoque')">Estoque TI</button>
                 <button id="tab-positivo-historico" class="report-tab-btn" onclick="alternarListaMaquinasPositivo('historico')">Histórico de movimentações</button>
             </div>
-            <div id="subabasHistoricoMovimentacoes" class="report-tabs" style="display:none;margin:0 0 14px;gap:8px;">
-                <button id="tab-historico-trocas" class="report-tab-btn active" type="button" onclick="alternarSubabaHistoricoPositivo('trocas')">Histórico de trocas</button>
-                <button id="tab-historico-operacoes" class="report-tab-btn" type="button" onclick="alternarSubabaHistoricoPositivo('operacoes')">Estoque, entregas, devoluções e exclusões</button>
-            </div>
+            <section id="painelHistoricoMovimentacoes" class="history-panel" style="display:none;">
+                <div class="history-tabs" id="subabasHistoricoMovimentacoes">
+                    <button id="tab-historico-trocas" class="history-tab active" type="button" onclick="alternarSubabaHistoricoPositivo('trocas')">
+                        <span class="material-symbols-rounded">swap_horiz</span><span>Trocas</span><b id="contadorHistoricoTrocas">0</b>
+                    </button>
+                    <button id="tab-historico-operacoes" class="history-tab" type="button" onclick="alternarSubabaHistoricoPositivo('operacoes')">
+                        <span class="material-symbols-rounded">inventory_2</span><span>Estoque e movimentações</span><b id="contadorHistoricoOperacoes">0</b>
+                    </button>
+                </div>
+                <div class="history-toolbar">
+                    <div class="history-search">
+                        <span class="material-symbols-rounded">search</span>
+                        <input id="buscaHistoricoMovimentacoes" type="search" placeholder="Buscar por máquina, SN, etiqueta, colaborador, setor ou detalhes..." aria-label="Buscar no histórico">
+                        <button type="button" id="limparBuscaHistorico" title="Limpar busca" aria-label="Limpar busca"><span class="material-symbols-rounded">close</span></button>
+                    </div>
+                    <select id="filtroTipoHistorico" aria-label="Filtrar tipo de movimentação">
+                        <option value="TODOS">Todos os tipos</option>
+                        <option value="ENTREGA">Entregas</option>
+                        <option value="DEVOLUCAO">Devoluções</option>
+                        <option value="EXCLUSAO">Exclusões</option>
+                        <option value="EDICAO">Edições</option>
+                        <option value="CADASTRO">Cadastros e importações</option>
+                        <option value="OUTROS">Outras ações</option>
+                    </select>
+                </div>
+                <div class="history-summary">
+                    <div class="history-summary-item"><span class="material-symbols-rounded">history</span><div><small>Registros nesta aba</small><strong id="totalHistoricoVisivel">0</strong></div></div>
+                    <div class="history-summary-item"><span class="material-symbols-rounded">today</span><div><small>Movimentações hoje</small><strong id="totalHistoricoHoje">0</strong></div></div>
+                    <div class="history-summary-item"><span class="material-symbols-rounded">filter_alt</span><div><small>Resultados exibidos</small><strong id="totalHistoricoFiltrado">0</strong></div></div>
+                </div>
+            </section>
             <div id="buscaMaquinasControleWrap" style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin:10px 0 14px;">
                 <input id="buscaMaquinasControle" type="search" placeholder="Buscar por modelo, SN, placa, colaborador, setor ou centro de custo..." aria-label="Buscar máquina" style="flex:1 1 280px;width:100%;max-width:560px;min-height:44px;padding:10px 14px;border:1px solid var(--border-color,#cbd5e1);border-radius:10px;font-size:15px;box-sizing:border-box;">
                 <select id="filtroFabricanteMaquinas" aria-label="Filtrar fabricante" style="flex:0 1 190px;min-width:170px;min-height:44px;padding:10px 12px;border:1px solid var(--border-color,#cbd5e1);border-radius:10px;font-size:14px;background:var(--card-bg,#fff);color:var(--text-color,inherit);">
@@ -8053,9 +8080,9 @@ function atualizarControleMaquinasPositivo() {
 function alternarListaMaquinasPositivo(aba) {
     abaControlePositivoAtual = aba;
     ['uso','estoque','historico'].forEach(k => document.getElementById('tab-positivo-'+k).classList.toggle('active',k===aba));
-    const subabas=document.getElementById('subabasHistoricoMovimentacoes');
+    const painelHistorico=document.getElementById('painelHistoricoMovimentacoes');
     const buscaWrap=document.getElementById('buscaMaquinasControleWrap');
-    if(subabas) subabas.style.display=aba==='historico'?'flex':'none';
+    if(painelHistorico) painelHistorico.style.display=aba==='historico'?'block':'none';
     if(buscaWrap) buscaWrap.style.display=aba==='historico'?'none':'flex';
     renderizarListaControlePositivo();
 }
@@ -8069,6 +8096,14 @@ function alternarSubabaHistoricoPositivo(aba) {
     document.getElementById('tab-historico-operacoes').classList.toggle('active', subabaHistoricoPositivoAtual === 'operacoes');
     renderizarListaControlePositivo();
 }
+function inicializarFiltrosHistoricoPositivo() {
+    const busca=document.getElementById('buscaHistoricoMovimentacoes');
+    const filtro=document.getElementById('filtroTipoHistorico');
+    const limpar=document.getElementById('limparBuscaHistorico');
+    if(busca && !busca.dataset.bound){busca.dataset.bound='1';busca.addEventListener('input',()=>{paginasControlePositivo.historicoTrocas=1;paginasControlePositivo.historicoOperacoes=1;renderizarListaControlePositivo();});}
+    if(filtro && !filtro.dataset.bound){filtro.dataset.bound='1';filtro.addEventListener('change',()=>{paginasControlePositivo.historicoTrocas=1;paginasControlePositivo.historicoOperacoes=1;renderizarListaControlePositivo();});}
+    if(limpar && !limpar.dataset.bound){limpar.dataset.bound='1';limpar.addEventListener('click',()=>{if(busca)busca.value='';if(filtro)filtro.value='TODOS';renderizarListaControlePositivo();});}
+}
 function mudarPaginaControlePositivo(delta) {
     const chave = abaControlePositivoAtual === 'estoque' ? 'estoque' : 'uso';
     paginasControlePositivo[chave] = Math.max(1, (paginasControlePositivo[chave] || 1) + delta);
@@ -8080,41 +8115,102 @@ function renderizarListaControlePositivo() {
     const head=document.getElementById('theadControlePositivo'), body=document.getElementById('tbodyControlePositivo'), empty=document.getElementById('emptyControlePositivo');
     let linhas=[];
     if (abaControlePositivoAtual === 'historico') {
-        const ehTroca = h => {
-            const tipo=String(h.tipo||h.acao||'').normalize('NFD').replace(/[\\u0300-\\u036f]/g,'').toLocaleUpperCase('pt-BR');
-            return /\\bTROCA\\b|SUBSTITUICAO|SWAP/.test(tipo);
+        inicializarFiltrosHistoricoPositivo();
+        const normalizarHistorico = v => String(v||'').normalize('NFD').replace(/[\\u0300-\\u036f]/g,'').toLocaleUpperCase('pt-BR');
+        const chaveTexto = v => normalizarHistorico(v).replace(/[^A-Z0-9]/g,'');
+        const ehTroca = h => /TROCA|SWAP|SUBSTITUICAO/.test(normalizarHistorico([h.tipo,h.acao,h.entidade,h.origem].join(' ')));
+        const tipoFiltro = h => {
+            const t=normalizarHistorico([h.tipo,h.acao,h.observacao,h.motivo].join(' '));
+            if(/ENTREGA/.test(t)) return 'ENTREGA';
+            if(/DEVOLU/.test(t)) return 'DEVOLUCAO';
+            if(/EXCLUI|REMOVIDA|REMOVIDO|DELETE/.test(t)) return 'EXCLUSAO';
+            if(/EDICAO|ALTERACAO|ATUALIZACAO/.test(t)) return 'EDICAO';
+            if(/CADASTRO|IMPORTACAO/.test(t)) return 'CADASTRO';
+            return 'OUTROS';
         };
-        head.innerHTML='<tr><th>Modelo / Máquina</th><th>Movimentação</th><th>Colaborador</th><th>Setor</th><th>Data</th><th>Detalhes</th></tr>';
-        controleMaquinasPositivo.forEach(m => (m.historico || []).forEach(h => linhas.push({maquina:m.modelo || m.maquinaPositivo || '-',...h})));
-        try { const auditoria=JSON.parse(localStorage.getItem(SUSTEIN_AUDITORIA_KEY)||'[]'); if(Array.isArray(auditoria)) auditoria.forEach(h=>linhas.push({...h,maquina:h.maquina||'Sistema'})); } catch(e) { console.warn('Falha ao carregar auditoria:',e); }
-        linhas = linhas.filter(h => ehTroca(h) === (subabaHistoricoPositivoAtual === 'trocas'));
-        linhas.sort((a,b) => String(b.dataHora||'').localeCompare(String(a.dataHora||'')));
-        const chaveHistorico = subabaHistoricoPositivoAtual === 'trocas' ? 'historicoTrocas' : 'historicoOperacoes';
-        const totalPaginasHistorico = Math.max(1, Math.ceil(linhas.length / PAGINACAO_MAQUINAS_POR_PAGINA));
-        paginasControlePositivo[chaveHistorico] = Math.min(Math.max(1, paginasControlePositivo[chaveHistorico] || 1), totalPaginasHistorico);
-        const paginaHistorico = paginasControlePositivo[chaveHistorico];
-        const inicioHistorico = (paginaHistorico - 1) * PAGINACAO_MAQUINAS_POR_PAGINA;
-        const linhasPaginaHistorico = linhas.slice(inicioHistorico, inicioHistorico + PAGINACAO_MAQUINAS_POR_PAGINA);
-        body.innerHTML=linhasPaginaHistorico.map(h=>'<tr><td>'+escaparControlePositivo(h.maquina)+'</td><td>'+escaparControlePositivo(h.tipo||h.acao||'-')+'</td><td>'+escaparControlePositivo(h.usuario||'-')+'</td><td>'+escaparControlePositivo(h.setor||'-')+'</td><td>'+escaparControlePositivo(h.dataHora||'-')+'</td><td>'+escaparControlePositivo(h.observacao||h.motivo||'-')+'</td></tr>').join('');
-        if(empty) empty.style.display=linhas.length?'none':'block';
-        const paginacao=document.getElementById('paginacaoControlePositivo');
-        const info=document.getElementById('infoPaginacaoControlePositivo');
-        const paginaLabel=document.getElementById('paginaAtualControlePositivo');
-        const primeira=document.getElementById('btnPrimeiraControlePositivo');
-        const anterior=document.getElementById('btnAnteriorControlePositivo');
-        const proxima=document.getElementById('btnProximaControlePositivo');
-        const ultima=document.getElementById('btnUltimaControlePositivo');
+        const formatarDataHistorico = valor => {
+            if(!valor) return '-';
+            const d=new Date(valor);
+            return Number.isNaN(d.getTime()) ? String(valor) : d.toLocaleString('pt-BR',{day:'2-digit',month:'2-digit',year:'numeric',hour:'2-digit',minute:'2-digit'});
+        };
+        const tipoLabel = valor => {
+            const t=normalizarHistorico(valor);
+            if(t.includes('DEVOLU')) return 'Devolução';
+            if(t.includes('ENTREGA')) return 'Entrega';
+            if(t.includes('EXCLUI')||t.includes('REMOVID')) return 'Exclusão';
+            if(t.includes('EDICAO')||t.includes('ALTERACAO')) return 'Edição';
+            if(t.includes('CADASTRO')) return 'Cadastro';
+            if(t.includes('IMPORTACAO')) return 'Importação';
+            if(t.includes('TROCA')||t.includes('SWAP')) return 'Troca';
+            return String(valor||'Movimentação').replace(/_/g,' ');
+        };
+        const classeTipo = valor => {
+            const t=normalizarHistorico(valor);
+            if(t.includes('DEVOLU')) return 'return';
+            if(t.includes('ENTREGA')) return 'delivery';
+            if(t.includes('EXCLUI')||t.includes('REMOVID')) return 'delete';
+            if(t.includes('EDICAO')||t.includes('ALTERACAO')) return 'edit';
+            if(t.includes('CADASTRO')||t.includes('IMPORTACAO')) return 'create';
+            if(t.includes('TROCA')||t.includes('SWAP')) return 'swap';
+            return 'other';
+        };
+        let todas=[];
+        controleMaquinasPositivo.forEach(m => (m.historico||[]).forEach(h=>todas.push({...h,maquina:h.maquina||m.modelo||m.maquinaPositivo||'-',sn:h.sn||m.serialMaquina||'',etiqueta:h.etiqueta||m.placaVoke||m.serialVoke||''})));
+        try {
+            const auditoria=JSON.parse(localStorage.getItem(SUSTEIN_AUDITORIA_KEY)||'[]');
+            if(Array.isArray(auditoria)) auditoria.forEach(h=>todas.push({...h,maquina:h.maquina||'Sistema'}));
+        } catch(e) { console.warn('Falha ao carregar auditoria:',e); }
+        // O mesmo evento pode estar no histórico do ativo e na auditoria geral. Consolida a duplicidade.
+        const vistos=new Set();
+        todas=todas.filter(h=>{
+            const tipo=chaveTexto(h.tipo||h.acao), maquina=chaveTexto(h.maquina), usuario=chaveTexto(h.usuario);
+            const data=String(h.dataHora||'').slice(0,10);
+            const id=h.id ? 'ID:'+h.id : [tipo,maquina,usuario,data].join('|');
+            if(vistos.has(id)) return false;
+            vistos.add(id); return true;
+        });
+        const trocas=todas.filter(ehTroca);
+        const operacoes=todas.filter(h=>!ehTroca(h));
+        const contadorTrocas=document.getElementById('contadorHistoricoTrocas');
+        const contadorOperacoes=document.getElementById('contadorHistoricoOperacoes');
+        if(contadorTrocas) contadorTrocas.textContent=trocas.length;
+        if(contadorOperacoes) contadorOperacoes.textContent=operacoes.length;
+        let linhas=subabaHistoricoPositivoAtual==='trocas'?trocas:operacoes;
+        const buscaHistorico=document.getElementById('buscaHistoricoMovimentacoes');
+        const termo=chaveTexto(buscaHistorico?.value||'');
+        const filtro=document.getElementById('filtroTipoHistorico')?.value||'TODOS';
+        if(termo) linhas=linhas.filter(h=>chaveTexto([h.maquina,h.sn,h.etiqueta,h.tipo,h.acao,h.usuario,h.setor,h.centroCusto,h.observacao,h.motivo,h.entidade].join(' ')).includes(termo));
+        if(filtro!=='TODOS') linhas=linhas.filter(h=>tipoFiltro(h)===filtro);
+        linhas.sort((a,b)=>String(b.dataHora||'').localeCompare(String(a.dataHora||'')));
+        const base=subabaHistoricoPositivoAtual==='trocas'?trocas:operacoes;
+        const hoje=new Date().toISOString().slice(0,10);
+        const totalHoje=base.filter(h=>String(h.dataHora||'').slice(0,10)===hoje).length;
+        document.getElementById('totalHistoricoVisivel').textContent=base.length;
+        document.getElementById('totalHistoricoHoje').textContent=totalHoje;
+        document.getElementById('totalHistoricoFiltrado').textContent=linhas.length;
+        head.innerHTML='<tr><th>Equipamento</th><th>Movimentação</th><th>Colaborador</th><th>Setor / Centro de custo</th><th>Data e hora</th><th>Detalhes</th></tr>';
+        const chaveHistorico=subabaHistoricoPositivoAtual==='trocas'?'historicoTrocas':'historicoOperacoes';
+        const totalPaginas=Math.max(1,Math.ceil(linhas.length/PAGINACAO_MAQUINAS_POR_PAGINA));
+        paginasControlePositivo[chaveHistorico]=Math.min(Math.max(1,paginasControlePositivo[chaveHistorico]||1),totalPaginas);
+        const pagina=paginasControlePositivo[chaveHistorico], inicio=(pagina-1)*PAGINACAO_MAQUINAS_POR_PAGINA;
+        const paginaLinhas=linhas.slice(inicio,inicio+PAGINACAO_MAQUINAS_POR_PAGINA);
+        body.innerHTML=paginaLinhas.map(h=>{
+            const detalhes=[h.observacao||h.motivo||'',h.sn?'SN: '+h.sn:'',h.etiqueta?'Etiqueta: '+h.etiqueta:'',h.centroCusto?'CC: '+h.centroCusto:''].filter(Boolean).join(' · ');
+            const colaborador=h.usuario||h.colaborador||'-';
+            const setor=[h.setor,h.centroCusto?'CC '+h.centroCusto:''].filter(Boolean).join(' · ')||'-';
+            return '<tr class="history-row"><td><div class="history-asset"><strong>'+escaparControlePositivo(h.maquina||'Sistema')+'</strong><small>'+escaparControlePositivo([h.sn?'SN '+h.sn:'',h.etiqueta?'Etiqueta '+h.etiqueta:''].filter(Boolean).join(' · ')||'Identificação não informada')+'</small></div></td><td><span class="history-type '+classeTipo(h.tipo||h.acao)+'">'+escaparControlePositivo(tipoLabel(h.tipo||h.acao))+'</span></td><td>'+escaparControlePositivo(colaborador)+'</td><td>'+escaparControlePositivo(setor)+'</td><td><span class="history-date">'+escaparControlePositivo(formatarDataHistorico(h.dataHora))+'</span></td><td><span class="history-details" title="'+escaparControlePositivo(detalhes)+'">'+escaparControlePositivo(detalhes||'-')+'</span></td></tr>';
+        }).join('');
+        if(empty) {empty.style.display=linhas.length?'none':'block';if(!linhas.length)empty.innerHTML='<p>'+((termo||filtro!=='TODOS')?'Nenhum registro corresponde aos filtros.':'Nenhuma movimentação registrada nesta aba ainda.')+'</p>';}
+        const paginacao=document.getElementById('paginacaoControlePositivo'), info=document.getElementById('infoPaginacaoControlePositivo'), paginaLabel=document.getElementById('paginaAtualControlePositivo');
+        const primeira=document.getElementById('btnPrimeiraControlePositivo'), anterior=document.getElementById('btnAnteriorControlePositivo'), proxima=document.getElementById('btnProximaControlePositivo'), ultima=document.getElementById('btnUltimaControlePositivo');
         paginacao.style.display=linhas.length?'flex':'none';
-        info.textContent=linhas.length ? 'Mostrando '+(inicioHistorico+1)+'–'+Math.min(inicioHistorico+PAGINACAO_MAQUINAS_POR_PAGINA,linhas.length)+' de '+linhas.length+' registros' : 'Nenhum registro nesta aba';
-        paginaLabel.textContent='Página '+paginaHistorico+' de '+totalPaginasHistorico;
-        primeira.disabled=paginaHistorico<=1;
-        anterior.disabled=paginaHistorico<=1;
-        proxima.disabled=paginaHistorico>=totalPaginasHistorico;
-        ultima.disabled=paginaHistorico>=totalPaginasHistorico;
+        info.textContent=linhas.length?'Exibindo '+(inicio+1)+'–'+Math.min(inicio+PAGINACAO_MAQUINAS_POR_PAGINA,linhas.length)+' de '+linhas.length+' registros':'';
+        paginaLabel.textContent='Página '+pagina+' de '+totalPaginas;
+        primeira.disabled=anterior.disabled=pagina<=1; proxima.disabled=ultima.disabled=pagina>=totalPaginas;
         primeira.onclick=()=>{paginasControlePositivo[chaveHistorico]=1;renderizarListaControlePositivo();};
-        anterior.onclick=()=>{paginasControlePositivo[chaveHistorico]=Math.max(1,paginasControlePositivo[chaveHistorico]-1);renderizarListaControlePositivo();};
-        proxima.onclick=()=>{paginasControlePositivo[chaveHistorico]=Math.min(totalPaginasHistorico,paginasControlePositivo[chaveHistorico]+1);renderizarListaControlePositivo();};
-        ultima.onclick=()=>{paginasControlePositivo[chaveHistorico]=totalPaginasHistorico;renderizarListaControlePositivo();};
+        anterior.onclick=()=>{paginasControlePositivo[chaveHistorico]=Math.max(1,pagina-1);renderizarListaControlePositivo();};
+        proxima.onclick=()=>{paginasControlePositivo[chaveHistorico]=Math.min(totalPaginas,pagina+1);renderizarListaControlePositivo();};
+        ultima.onclick=()=>{paginasControlePositivo[chaveHistorico]=totalPaginas;renderizarListaControlePositivo();};
     } else {
         const status=abaControlePositivoAtual==='uso'?'EM_USO':'ESTOQUE_TI';
         const normalizarBuscaMaquina = valor => String(valor || '').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLocaleUpperCase('pt-BR').replace(/[^A-Z0-9]/g,'');
@@ -8683,4 +8779,44 @@ document.addEventListener('DOMContentLoaded', () => {
 #tabelaControlePositivo tbody td{overflow-wrap:anywhere}
 #tab-positivo-estoque table,#tab-positivo-uso table,#tab-positivo-historico table{margin-inline:auto}
 #tab-positivo-estoque th,#tab-positivo-estoque td,#tab-positivo-uso th,#tab-positivo-uso td,#tab-positivo-historico th,#tab-positivo-historico td{text-align:center!important;vertical-align:middle!important}
+</style>
+
+<style id="history-panel-refresh">
+.history-panel{margin:4px 0 18px;padding:16px;border:1px solid var(--border-color,rgba(148,163,184,.22));border-radius:16px;background:var(--card-bg,transparent)}
+.history-tabs{display:flex;gap:9px;flex-wrap:wrap;margin-bottom:14px}
+.history-tab{display:inline-flex;align-items:center;justify-content:center;gap:9px;min-height:44px;padding:9px 14px;border:1px solid var(--border-color,rgba(148,163,184,.25));border-radius:11px;background:var(--hover-bg,rgba(148,163,184,.06));color:var(--text-primary,inherit);font:700 13px Inter,Arial,sans-serif;cursor:pointer;transition:background .16s,border-color .16s,transform .16s}
+.history-tab:hover{transform:translateY(-1px);border-color:rgba(13,148,136,.45)}
+.history-tab.active{background:rgba(13,148,136,.11);border-color:#0d9488;color:var(--text-primary,#0f766e)}
+.history-tab>.material-symbols-rounded{font-size:19px;color:#0d9488}
+.history-tab b{min-width:23px;height:23px;padding:0 6px;border-radius:20px;display:inline-grid;place-items:center;background:rgba(148,163,184,.17);font-size:11px}
+.history-tab.active b{background:#0d9488;color:#fff}
+.history-toolbar{display:flex;align-items:center;gap:10px;margin:12px 0}
+.history-search{display:flex;align-items:center;gap:9px;flex:1;min-width:220px;min-height:44px;padding:0 11px;border:1px solid var(--border-color,#cbd5e1);border-radius:11px;background:var(--input-bg,var(--card-bg,#fff));color:var(--text-secondary,#64748b)}
+.history-search>.material-symbols-rounded{font-size:20px}
+.history-search input{width:100%;min-width:0;border:0;outline:0;background:transparent;color:var(--text-primary,inherit);font:13px Inter,Arial,sans-serif}
+.history-search button{width:29px;height:29px;flex:0 0 29px;display:grid;place-items:center;border:0;border-radius:8px;background:transparent;color:var(--text-secondary,#64748b);cursor:pointer}
+.history-search button:hover{background:var(--hover-bg,rgba(148,163,184,.15))}
+.history-search button .material-symbols-rounded{font-size:18px}
+#filtroTipoHistorico{min-height:44px;min-width:165px;padding:0 12px;border:1px solid var(--border-color,#cbd5e1);border-radius:11px;background:var(--card-bg,#fff);color:var(--text-primary,inherit);font:600 12px Inter,Arial,sans-serif}
+.history-summary{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin:12px 0 16px}
+.history-summary-item{display:flex;align-items:center;gap:11px;min-width:0;padding:12px 14px;border:1px solid var(--border-color,rgba(148,163,184,.2));border-radius:12px;background:var(--hover-bg,rgba(148,163,184,.05))}
+.history-summary-item>.material-symbols-rounded{font-size:21px;color:#0d9488}
+.history-summary-item div{display:flex;flex-direction:column;gap:3px;min-width:0}
+.history-summary-item small{font-size:10px;color:var(--text-secondary,#718096);font-weight:650}
+.history-summary-item strong{font-size:19px;line-height:1.1;color:var(--text-primary,inherit);font-variant-numeric:tabular-nums}
+#tabelaControlePositivo .history-row td{padding:13px 11px}
+.history-asset{display:flex;flex-direction:column;gap:4px;min-width:145px;text-align:left}
+.history-asset strong{font-size:12px;font-weight:750;color:var(--text-primary,inherit)}
+.history-asset small{font-size:10px;color:var(--text-secondary,#718096);line-height:1.4}
+.history-type{display:inline-flex;align-items:center;justify-content:center;padding:6px 9px;border-radius:20px;font-size:10px;font-weight:800;white-space:nowrap;background:rgba(100,116,139,.11);color:var(--text-secondary,#64748b)}
+.history-type.delivery{background:rgba(37,99,235,.11);color:#2563eb}
+.history-type.return{background:rgba(13,148,136,.12);color:#0d9488}
+.history-type.delete{background:rgba(220,38,38,.10);color:#dc2626}
+.history-type.edit{background:rgba(217,119,6,.12);color:#b45309}
+.history-type.create{background:rgba(22,163,74,.11);color:#15803d}
+.history-type.swap{background:rgba(124,58,237,.11);color:#7c3aed}
+.history-date{font-size:11px;white-space:nowrap;font-variant-numeric:tabular-nums}
+.history-details{display:block;min-width:180px;max-width:360px;text-align:left;font-size:11px;line-height:1.5;color:var(--text-secondary,#64748b);overflow-wrap:anywhere}
+@media(max-width:700px){.history-panel{padding:11px}.history-toolbar{align-items:stretch;flex-direction:column}.history-search{min-height:43px}#filtroTipoHistorico{width:100%}.history-summary{gap:7px}.history-summary-item{padding:10px 8px;gap:7px}.history-summary-item>.material-symbols-rounded{font-size:18px}.history-summary-item small{font-size:9px}.history-summary-item strong{font-size:17px}.history-tab{flex:1;padding:8px 9px;font-size:11px}.history-details{min-width:150px}}
+@media(prefers-reduced-motion:reduce){.history-tab{transition:none}}
 </style>
