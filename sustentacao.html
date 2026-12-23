@@ -559,6 +559,21 @@
                 <div class="input-group"><label for="estoqueManualSerialVoke">SN Voke</label><input id="estoqueManualSerialVoke" type="text" placeholder="Serial Voke (se houver)"></div>
             </div>
             <div class="action-container"><button class="ms-btn btn-success" onclick="adicionarMaquinaManualEstoque()"><span class="material-symbols-rounded">add</span> Cadastrar no Estoque TI</button></div>
+            <div class="estoque-import-divider"><span>OU IMPORTAR EM LOTE</span></div>
+            <div class="estoque-import-box">
+                <div class="estoque-import-copy">
+                    <strong><span class="material-symbols-rounded">upload_file</span> Importar máquinas para o Estoque TI</strong>
+                    <p>Selecione um arquivo TXT, CSV ou Excel (.xlsx/.xls). As máquinas serão cadastradas diretamente como disponíveis no estoque.</p>
+                    <small>Colunas aceitas: Modelo/Marca, SN da máquina, Placa Voke e SN Voke. É obrigatório informar o modelo e pelo menos um identificador.</small>
+                </div>
+                <div class="estoque-import-controls">
+                    <input type="file" id="arquivoImportacaoEstoque" accept=".txt,.csv,.xls,.xlsx" onchange="prepararImportacaoEstoque(event)">
+                    <button type="button" class="ms-btn ms-btn-secondary" onclick="document.getElementById('arquivoImportacaoEstoque').click()"><span class="material-symbols-rounded">folder_open</span> Selecionar arquivo</button>
+                    <button type="button" id="confirmarImportacaoEstoqueBtn" class="ms-btn btn-success" onclick="confirmarImportacaoEstoque()" disabled><span class="material-symbols-rounded">playlist_add_check</span> Importar para o estoque</button>
+                </div>
+                <div id="mensagemImportacaoEstoque" class="estoque-import-message" aria-live="polite"></div>
+                <div id="previewImportacaoEstoque" class="estoque-import-preview" hidden></div>
+            </div>
             </div>
         </div>
         </div>
@@ -8007,6 +8022,126 @@ function adicionarMaquinaManualEstoque() {
     alternarListaMaquinasPositivo('estoque');
     ['estoqueManualModelo','estoqueManualSN','estoqueManualPlaca','estoqueManualSerialVoke'].forEach(id => document.getElementById(id).value='');
     showToast('Máquina cadastrada no Estoque TI.','success');
+}
+
+let importacaoEstoquePendente = [];
+function obterColunaImportacaoEstoque(chaves, sinonimos, reservadas = []) {
+    const disponiveis = chaves.filter(chave => !reservadas.includes(chave));
+    const normalizadas = disponiveis.map(chave => ({chave, normalizada:normalizarCabecalhoImportacao(chave)}));
+    for (const sinonimo of sinonimos) {
+        const alvo = normalizarCabecalhoImportacao(sinonimo);
+        const exata = normalizadas.find(item => item.normalizada === alvo);
+        if (exata) return exata.chave;
+    }
+    for (const sinonimo of sinonimos) {
+        const alvo = normalizarCabecalhoImportacao(sinonimo);
+        const parcial = normalizadas.find(item => item.normalizada.includes(alvo));
+        if (parcial) return parcial.chave;
+    }
+    return null;
+}
+function obterIdentificadoresEstoque(maquina) {
+    return [maquina?.serialMaquina,maquina?.placaVoke,maquina?.serialVoke]
+        .map(normalizarChaveMaquinaPositivo).filter(Boolean);
+}
+async function prepararImportacaoEstoque(event) {
+    const arquivo = event.target.files?.[0];
+    if (!arquivo) return;
+    const mensagem = document.getElementById('mensagemImportacaoEstoque');
+    const preview = document.getElementById('previewImportacaoEstoque');
+    const confirmar = document.getElementById('confirmarImportacaoEstoqueBtn');
+    confirmar.disabled = true;
+    importacaoEstoquePendente = [];
+    preview.hidden = true;
+    mensagem.textContent = 'Lendo arquivo e validando as máquinas...';
+    mensagem.className = 'estoque-import-message is-info';
+    try {
+        let workbook;
+        if (/\.(txt|csv)$/i.test(arquivo.name)) {
+            workbook = XLSX.read(await arquivo.text(), {type:'string'});
+        } else {
+            workbook = XLSX.read(await arquivo.arrayBuffer(), {type:'array'});
+        }
+        const primeiraAba = workbook.Sheets[workbook.SheetNames[0]];
+        const linhas = XLSX.utils.sheet_to_json(primeiraAba, {defval:'', raw:false});
+        if (!linhas.length) throw new Error('O arquivo está vazio ou não possui linhas de dados.');
+        const chaves = Object.keys(linhas[0] || {});
+        const colModelo = obterColunaImportacaoEstoque(chaves, ['MODELO','MODELO DA MAQUINA','MODELO MAQUINA','MODELO DO EQUIPAMENTO','MARCA E MODELO','MARCA','EQUIPAMENTO','DESCRICAO']);
+        const colPlaca = obterColunaImportacaoEstoque(chaves, ['PLACA VOKE','PLACA']);
+        const colSerialVoke = obterColunaImportacaoEstoque(chaves, ['SERIAL VOKE','SN VOKE','NUMERO DE SERIE VOKE']);
+        const reservadas = [colModelo,colPlaca,colSerialVoke].filter(Boolean);
+        const colSerialMaquina = obterColunaImportacaoEstoque(chaves, ['SN DA MAQUINA','SN MAQUINA','SERIAL DA MAQUINA','SERIAL MAQUINA','SERIAL DO COMPUTADOR','NUMERO DE SERIE','SERVICE TAG','SN','SERIAL'], reservadas);
+        if (!colModelo) throw new Error('Não encontrei a coluna de Modelo ou Marca. Inclua um cabeçalho como MODELO, MARCA ou EQUIPAMENTO.');
+        if (!colSerialMaquina && !colPlaca && !colSerialVoke) throw new Error('Não encontrei identificadores. Inclua SN da máquina, Placa Voke ou SN Voke.');
+        const existentes = new Set();
+        controleMaquinasPositivo.forEach(maquina => obterIdentificadoresEstoque(maquina).forEach(id => existentes.add(id)));
+        const novos = [];
+        let duplicados = 0, invalidos = 0;
+        for (const linha of linhas) {
+            const ler = coluna => coluna ? String(linha[coluna] ?? '').trim() : '';
+            const modelo = ler(colModelo);
+            const serialMaquina = ler(colSerialMaquina).toUpperCase();
+            const placaVoke = ler(colPlaca).toUpperCase();
+            const serialVoke = ler(colSerialVoke).toUpperCase();
+            const identificadores = [serialMaquina,placaVoke,serialVoke].map(normalizarChaveMaquinaPositivo).filter(Boolean);
+            if (!modelo || !identificadores.length) { invalidos++; continue; }
+            if (identificadores.some(id => existentes.has(id))) { duplicados++; continue; }
+            identificadores.forEach(id => existentes.add(id));
+            novos.push({modelo:modelo.toUpperCase(),serialMaquina,placaVoke,serialVoke,centroCusto:ler(obterColunaImportacaoEstoque(chaves,['CENTRO DE CUSTO','CENTRO CUSTO','CC'])).toUpperCase()});
+        }
+        importacaoEstoquePendente = novos;
+        mensagem.textContent = arquivo.name+' — '+linhas.length+' linha(s): '+novos.length+' nova(s), '+duplicados+' duplicada(s), '+invalidos+' inválida(s).';
+        mensagem.className = 'estoque-import-message '+(novos.length?'is-success':'is-info');
+        const amostra = novos.slice(0,8);
+        preview.innerHTML = '<div class="estoque-import-counts"><strong>Novas: '+novos.length+'</strong><strong>Duplicadas: '+duplicados+'</strong><strong>Inválidas: '+invalidos+'</strong></div>'+
+            (amostra.length?'<div class="estoque-import-table-wrap"><table><thead><tr><th>Modelo</th><th>SN da máquina</th><th>Placa Voke</th><th>SN Voke</th></tr></thead><tbody>'+
+            amostra.map(item=>'<tr>'+[item.modelo,item.serialMaquina,item.placaVoke,item.serialVoke].map(valor=>'<td>'+escaparControlePositivo(valor||'-')+'</td>').join('')+'</tr>').join('')+
+            '</tbody></table></div><small>Prévia de '+amostra.length+' de '+novos.length+' máquinas que serão cadastradas no Estoque TI.</small>':'<p>Nenhuma máquina nova para importar.</p>');
+        preview.hidden = false;
+        confirmar.disabled = novos.length === 0;
+    } catch(erro) {
+        console.error('Falha na importação do Estoque TI:',erro);
+        mensagem.textContent = erro.message || 'Não foi possível ler o arquivo.';
+        mensagem.className = 'estoque-import-message is-error';
+        preview.hidden = true;
+        confirmar.disabled = true;
+    }
+}
+function confirmarImportacaoEstoque() {
+    const confirmar = document.getElementById('confirmarImportacaoEstoqueBtn');
+    const mensagem = document.getElementById('mensagemImportacaoEstoque');
+    if (!importacaoEstoquePendente.length) return;
+    confirmar.disabled = true;
+    const identificadoresAtuais = new Set();
+    controleMaquinasPositivo.forEach(maquina => obterIdentificadoresEstoque(maquina).forEach(id => identificadoresAtuais.add(id)));
+    const dataHoje = new Date().toISOString().slice(0,10);
+    const adicionadas = [];
+    let duplicadas = 0;
+    importacaoEstoquePendente.forEach(item => {
+        const identificadores = [item.serialMaquina,item.placaVoke,item.serialVoke].map(normalizarChaveMaquinaPositivo).filter(Boolean);
+        if (!identificadores.length || identificadores.some(id => identificadoresAtuais.has(id))) { duplicadas++; return; }
+        identificadores.forEach(id => identificadoresAtuais.add(id));
+        const principal = item.serialMaquina || item.serialVoke || item.placaVoke;
+        adicionadas.push({
+            id:'IMPORT-ESTOQUE-'+normalizarChaveMaquinaPositivo(principal),
+            modelo:item.modelo,maquinaPositivo:item.modelo,
+            serialMaquina:item.serialMaquina,placaVoke:item.placaVoke,serialVoke:item.serialVoke,
+            centroCusto:item.centroCusto||'',usuarioAtual:'',setor:'',
+            status:'ESTOQUE_TI',origemRelatorio:false,
+            historico:[{tipo:'IMPORTACAO_ESTOQUE',usuario:'',setor:'',dataHora:dataHoje,observacao:'Equipamento importado em lote diretamente para o Estoque TI.'}]
+        });
+    });
+    controleMaquinasPositivo.push(...adicionadas);
+    salvarControleMaquinasPositivo();
+    atualizarControleMaquinasPositivo();
+    alternarListaMaquinasPositivo('estoque');
+    mensagem.textContent = 'Importação concluída: '+adicionadas.length+' máquina(s) adicionada(s) ao Estoque TI. '+duplicadas+' duplicada(s) ignorada(s) na validação final.';
+    mensagem.className = 'estoque-import-message is-success';
+    importacaoEstoquePendente = [];
+    document.getElementById('previewImportacaoEstoque').hidden = true;
+    document.getElementById('arquivoImportacaoEstoque').value = '';
+    confirmar.disabled = true;
+    showToast(adicionadas.length+' máquina(s) importada(s) para o Estoque TI.','success');
 }
 async function registrarDevolucaoPositivo() {
     const id=document.getElementById('devolucaoMaquina').value;
