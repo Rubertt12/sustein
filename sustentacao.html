@@ -6053,6 +6053,7 @@
             if (typeof atualizarControleMaquinasPositivo === 'function') atualizarControleMaquinasPositivo(); // Verifica se a função existe antes de chamar
         atualizarSeletorSetores(); // Garante que os seletores de setor sejam atualizados
             const resumo = `${trocasImportadas} trocas de computadores, ${agendamentosImportados} agendamentos, ${trocasMonitoresImportadas} trocas de monitores e ${agendamentosMonitoresImportados} agendamentos de monitores`;
+            registrarAuditoriaGeral('SINCRONIZAÇÃO DO RELATÓRIO','Relatório Sustentação','Relatorio_Sustentacao.xlsx',resumo+'.');
             showToast(`Dados operacionais sincronizados: ${resumo}.`, 'success');
             msgElement.innerHTML = `Sincronizado com sucesso: <b>${resumo}</b>.`;
             msgElement.className = 'sucesso';
@@ -8641,4 +8642,6 @@ document.addEventListener('DOMContentLoaded', () => {
 #tabelaControlePositivo tbody td .machine-cc-select{margin-inline:auto;text-align:center;text-align-last:center}
 #tabelaControlePositivo tbody tr>*{padding-inline:12px}
 #tabelaControlePositivo tbody td{overflow-wrap:anywhere}
+#tab-positivo-estoque table,#tab-positivo-uso table,#tab-positivo-historico table{margin-inline:auto}
+#tab-positivo-estoque th,#tab-positivo-estoque td,#tab-positivo-uso th,#tab-positivo-uso td,#tab-positivo-historico th,#tab-positivo-historico td{text-align:center!important;vertical-align:middle!important}
 </style>
