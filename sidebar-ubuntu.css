@@ -34,10 +34,16 @@
     content: "S";
     display: grid !important;
     place-items: center !important;
+    box-sizing: border-box !important;
     flex: 0 0 48px !important;
     width: 48px !important;
+    min-width: 48px !important;
     height: 48px !important;
-    margin: 2px auto 24px !important;
+    align-self: center !important;
+    margin: 2px 0 24px !important;
+    padding: 0 !important;
+    line-height: 1 !important;
+    text-align: center !important;
     border-radius: 15px !important;
     color: #1a2b32 !important;
     background: var(--ubuntu-sidebar-accent) !important;
@@ -46,20 +52,25 @@
     letter-spacing: -.08em !important;
     box-shadow: 0 5px 16px rgba(208,243,107,.18) !important;
   }
-  .sidebar.dock-left.ubuntu-expanded::before {
+  .sidebar.dock-left.ubuntu-expanded::before,
+  .sidebar.dock-left:hover::before {
     content: "SUSTEIN";
     display: flex !important;
-    flex: 0 0 auto !important;
+    flex: 0 0 48px !important;
     align-items: center !important;
-    justify-content: flex-start !important;
+    justify-content: center !important;
     box-sizing: border-box !important;
     min-width: 0 !important;
     max-width: 100% !important;
-    padding: 0 0 0 12px !important;
     width: 100% !important;
+    height: 48px !important;
+    align-self: stretch !important;
     margin: 2px 0 24px !important;
+    padding: 0 4px !important;
     overflow: hidden !important;
     white-space: nowrap !important;
+    text-align: center !important;
+    line-height: 1 !important;
     color: #f5f8f4 !important;
     background: transparent !important;
     border-radius: 0 !important;
