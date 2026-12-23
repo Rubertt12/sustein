@@ -4195,15 +4195,57 @@
         filtros.querySelectorAll('[data-status-filter]').forEach(button => {
             button.onclick = () => {
                 const filtro = button.dataset.statusFilter;
-                if (filtro === 'agendado') {
-                    exibirListaSugestoesAtivos([...filaAgendamento], modoLote, 'agendado');
-                    return;
-                }
                 filtros.querySelectorAll('[data-status-filter]').forEach(item => {
                     const ativo = item === button;
                     item.classList.toggle('active', ativo);
                     item.setAttribute('aria-pressed', String(ativo));
                 });
+
+                if (filtro === 'agendado') {
+                    // Renderiza a fila diretamente na lista abaixo dos filtros.
+                    // Assim o clique não depende da lista geral nem de cruzamentos
+                    // por placa/serial para reconhecer um item agendado.
+                    sugestoesUl.innerHTML = '';
+                    const agendados = Array.isArray(filaAgendamento) ? [...filaAgendamento] : [];
+                    agendados.forEach(ativo => {
+                        const li = document.createElement('li');
+                        li.className = 'agendado';
+                        li.dataset.status = 'agendado';
+                        const usr = ativo?.[vokeKeys.usuario] || 'USUÁRIO NÃO INFORMADO';
+                        const plc = String(ativo?.[vokeKeys.placa] || 'S/N').toUpperCase();
+                        const srl = String(ativo?.[vokeKeys.serial] || 'S/N').toUpperCase();
+                        const info = document.createElement('div');
+                        const nome = document.createElement('strong');
+                        nome.textContent = usr;
+                        const identificacao = document.createElement('span');
+                        identificacao.textContent = ' — Placa: ' + plc + ' | Serial: ' + srl + ' ';
+                        const badge = document.createElement('span');
+                        badge.className = 'suggestion-status-badge';
+                        badge.textContent = 'AGENDADO';
+                        info.append(nome, identificacao, badge);
+                        li.appendChild(info);
+                        li.addEventListener('click', () => {
+                            selecionarAtivoEncontrado(ativo);
+                            sugestoesUl.style.display = 'none';
+                            filtros.style.display = 'none';
+                        });
+                        sugestoesUl.appendChild(li);
+                    });
+                    if (!agendados.length) {
+                        const vazio = document.createElement('li');
+                        vazio.className = 'asset-search-empty';
+                        vazio.textContent = 'Nenhum ativo agendado encontrado.';
+                        sugestoesUl.appendChild(vazio);
+                    }
+                    sugestoesUl.dataset.statusFilter = 'agendado';
+                    sugestoesUl.style.display = 'block';
+                    filtros.style.display = 'grid';
+                    filtros.style.position = 'static';
+                    sugestoesUl.style.position = 'static';
+                    searchBox.append(filtros, sugestoesUl);
+                    return;
+                }
+
                 sugestoesUl.dataset.statusFilter = filtro;
                 aplicarFiltroStatusSugestoesAtivos(sugestoesUl);
             };
