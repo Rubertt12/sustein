@@ -5236,8 +5236,8 @@
         const novoSetor = document.getElementById("editMonitorSetor").value.toUpperCase();
         if(novoSetor) setoresCadastrados.add(novoSetor);
 
-        trocasMonitores[indexEdicaoAtual] = {
         const monitorAntes={...trocasMonitores[indexEdicaoAtual]};
+        trocasMonitores[indexEdicaoAtual] = {
             usuario: document.getElementById("editMonitorUsuario").value.toUpperCase(),
             setor: novoSetor,
             monitorAntigoSerial: document.getElementById("editMonitorAntigo").value.toUpperCase(),
