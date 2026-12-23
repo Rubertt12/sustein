@@ -3860,6 +3860,8 @@
         }
         document.getElementById('busca').value = '';
         window.termosBuscaLoteAtuais = termos;
+        const painelEntrada = document.getElementById('painelBuscaLote');
+        if (painelEntrada) painelEntrada.hidden = true;
         buscar(true, termos);
     }
 
@@ -3955,7 +3957,7 @@
             painelLote = document.createElement('section');
             painelLote.id = 'painelResultadosBuscaLote';
             painelLote.className = 'asset-batch-results-panel';
-            painelLote.innerHTML = '<div class="asset-batch-results-heading"><div><strong>Resultados da busca em lote</strong><small>Confira os equipamentos encontrados e sua situação.</small></div><span class="asset-batch-results-total"></span></div>';
+            painelLote.innerHTML = '<div class="asset-batch-results-heading"><div><strong>Resultados da busca em lote</strong><small class="asset-batch-query-summary">Confira os equipamentos encontrados e sua situação.</small></div><span class="asset-batch-results-total"></span></div>';
             searchBox.insertAdjacentElement('afterend', painelLote);
         }
 
@@ -4124,6 +4126,12 @@
             painelLote.style.display = 'block';
             const total = painelLote.querySelector('.asset-batch-results-total');
             if (total) total.textContent = listaAtivos.length + ' encontrado(s)';
+            const resumoPesquisa = painelLote.querySelector('.asset-batch-query-summary');
+            if (resumoPesquisa) {
+                const termosPesquisados = (window.termosBuscaLoteAtuais || []).join('; ');
+                resumoPesquisa.textContent = termosPesquisados ? 'Pesquisado: ' + termosPesquisados : 'Confira os equipamentos encontrados e sua situação.';
+                resumoPesquisa.title = termosPesquisados;
+            }
             filtros.style.position = 'static';
             filtros.style.display = 'grid';
             sugestoesUl.style.position = 'static';
