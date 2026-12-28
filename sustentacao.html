@@ -727,6 +727,9 @@ table{max-width:100%;border-collapse:separate}
                     <button onclick="exportarListaFiltrada()" class="ms-btn ms-btn-sm">
                         <span class="material-symbols-rounded">download</span> Exportar Lista Atual (.xlsx)
                     </button>
+                    <button onclick="revisarDuplicacoesRelatorio()" class="ms-btn ms-btn-secondary ms-btn-sm" title="Localizar e remover registros duplicados pelo identificador do equipamento">
+                        <span class="material-symbols-rounded">content_copy</span> Revisar duplicações
+                    </button>
                 </div>
             </div>
             <div id="relatorioContainerComputadores" class="report-body">
@@ -5838,6 +5841,51 @@ table{max-width:100%;border-collapse:separate}
                 marcarComoDesincronizado();
                 showToast('Registro de monitor removido.', 'info');
             }
+        );
+    }
+
+    function revisarDuplicacoesRelatorio() {
+        const ehMonitor = reportTabAtual === 'monitores';
+        if (reportTabAtual === 'entregas' || reportTabAtual === 'inventario') {
+            showToast('A revisão está disponível nas abas Trocas de Computadores e Trocas de Monitores.', 'info');
+            return;
+        }
+        const lista = ehMonitor ? trocasMonitores : trocasRealizadas;
+        const vistos = new Map();
+        const remover = [];
+        const normalizarId = valor => normalizarIdentificadorImportacao(valor);
+        lista.forEach((item, index) => {
+            if (!ehMonitor && (item.retornadaEstoque || ehEntregaDeMaquina(item))) return;
+            const ids = (ehMonitor
+                ? [item.placaVoke, item.serialVoke, item.serialMonitor, item.numeroSerie, item.patrimonio]
+                : [item.placaVoke, item.serialVoke, item.maquinaPositivo, item.serialMaquina])
+                .map(normalizarId).filter(id => id && id.length >= 3);
+            if (!ids.length) return;
+            const duplicadoDe = ids.map(id => vistos.get(id)).find(v => v !== undefined);
+            if (duplicadoDe !== undefined) {
+                remover.push(index);
+            } else {
+                ids.forEach(id => vistos.set(id, index));
+            }
+        });
+        if (!remover.length) {
+            showInfoModal('Revisão concluída', 'Nenhuma duplicação encontrada nesta aba. Os registros foram mantidos.');
+            return;
+        }
+        const quantidade = remover.length;
+        showConfirmModal(
+            'Duplicações encontradas',
+            'A revisão encontrou <b>' + quantidade + '</b> registro(s) repetido(s), usando placa/serial/identificador do equipamento. O registro mais antigo de cada equipamento será preservado. Deseja remover os repetidos desta lista?',
+            () => {
+                remover.sort((a,b) => b-a).forEach(index => lista.splice(index,1));
+                salvarTudo();
+                paginaAtual = 1;
+                atualizarVisualizacaoRelatorio();
+                if (typeof atualizarDashboard === 'function') atualizarDashboard();
+                showToast(quantidade + ' duplicação(ões) removida(s).', 'success');
+            },
+            'Remover duplicações',
+            'ms-btn-danger'
         );
     }
 
