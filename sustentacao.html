@@ -343,6 +343,41 @@ table{max-width:100%;border-collapse:separate}
     </div>
 </div>
 
+<!-- MODAL DE OPÇÕES DO PROGRESSO DE ENTREGA -->
+<div id="modalOpcoesProgressoEntrega" class="ms-modal">
+    <div class="modal-content modal-sm">
+        <div class="modal-header">Progresso de Entrega</div>
+        <div class="modal-body">
+            <p style="font-size:14px;color:var(--text-secondary);line-height:1.5;">O que você deseja consultar?</p>
+        </div>
+        <div class="modal-buttons" style="display:flex;flex-direction:column;gap:10px;">
+            <button onclick="fecharOpcoesProgressoEntrega(); navigateToReport('computadores');" class="ms-btn">
+                <span class="material-symbols-rounded">task_alt</span> Relatório de trocas finalizadas
+            </button>
+            <button onclick="abrirListaMaquinasPendentes()" class="ms-btn ms-btn-secondary">
+                <span class="material-symbols-rounded">pending_actions</span> Máquinas que faltam trocar
+            </button>
+            <button onclick="fecharOpcoesProgressoEntrega()" class="ms-btn ms-btn-secondary">Cancelar</button>
+        </div>
+    </div>
+</div>
+
+<!-- MODAL DE MÁQUINAS PENDENTES -->
+<div id="modalMaquinasPendentes" class="ms-modal">
+    <div class="modal-content" style="width:min(900px,95vw);max-height:85vh;">
+        <div class="modal-header" style="display:flex;justify-content:space-between;align-items:center;">
+            <span>Máquinas que faltam trocar</span>
+            <button onclick="fecharListaMaquinasPendentes()" class="ms-btn ms-btn-secondary ms-btn-sm">Fechar</button>
+        </div>
+        <div class="modal-body" style="overflow:auto;max-height:65vh;">
+            <div id="listaMaquinasPendentesConteudo"></div>
+        </div>
+        <div class="modal-buttons">
+            <button onclick="fecharListaMaquinasPendentes()" class="ms-btn">Fechar</button>
+        </div>
+    </div>
+</div>
+
 <!-- MODAL DE INFORMAÇÃO GENÉRICO -->
 <div id="modalInfo" class="ms-modal">
     <div class="modal-content modal-sm"> 
@@ -518,7 +553,7 @@ table{max-width:100%;border-collapse:separate}
                 <span class="kpi-title">Trocas de Monitores</span>
                 <div id="kpi-total-trocas-monitores" class="kpi-value">0</div>
             </div>
-            <div class="kpi-card interactive" id="kpi-card-project-progress" data-kpi-id="kpi-card-project-progress" draggable="true" onclick="navigateToReport()" title="Arraste para reorganizar ou clique para ver o relatório completo">
+            <div class="kpi-card interactive" id="kpi-card-project-progress" data-kpi-id="kpi-card-project-progress" draggable="true" onclick="abrirOpcoesProgressoEntrega()" title="Arraste para reorganizar ou clique para escolher o que deseja consultar">
                 <span class="kpi-title">Progresso de Entrega (Projeto)</span>
                 <div class="kpi-value"><span id="kpi-delivered-project">0</span> / <span id="kpi-total-project">0</span></div>
                 <span class="kpi-sub" id="kpi-remaining-project">0 pendentes</span>
@@ -2362,6 +2397,74 @@ table{max-width:100%;border-collapse:separate}
         } else {
             section.style.display = 'none';
         }
+    }
+
+    function fecharOpcoesProgressoEntrega() {
+        document.getElementById('modalOpcoesProgressoEntrega')?.classList.remove('active');
+    }
+
+    function fecharListaMaquinasPendentes() {
+        document.getElementById('modalMaquinasPendentes')?.classList.remove('active');
+    }
+
+    async function abrirOpcoesProgressoEntrega() {
+        document.getElementById('modalOpcoesProgressoEntrega')?.classList.add('active');
+    }
+
+    async function abrirListaMaquinasPendentes() {
+        fecharOpcoesProgressoEntrega();
+        const conteudo = document.getElementById('listaMaquinasPendentesConteudo');
+        conteudo.innerHTML = '<p>Carregando máquinas pendentes...</p>';
+        document.getElementById('modalMaquinasPendentes')?.classList.add('active');
+
+        const base = await db.ativos.toArray();
+        const finalizados = obterRegistrosComputadoresRelatorio();
+        const identificadoresFinalizados = new Set(finalizados.flatMap(item => [
+            item.placaVoke, item.serialVoke, item.maquinaPositivo, item.serialMaquina
+        ]).map(normalizarIdentificadorImportacao).filter(Boolean));
+
+        const pendentes = base.filter(ativo => {
+            const ids = [
+                ativo[vokeKeys.placa], ativo[vokeKeys.serial],
+                ativo[vokeKeys.usuario] && ativo[vokeKeys.positivo],
+                ativo.placaVoke, ativo.serialVoke, ativo.maquinaPositivo, ativo.serial, ativo.sn, ativo.patrimonio
+            ].map(normalizarIdentificadorImportacao).filter(Boolean);
+            return !ids.some(id => identificadoresFinalizados.has(id));
+        });
+
+        const escapar = valor => String(valor ?? '').replace(/[&<>"']/g, caractere => ({
+            '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'
+        }[caractere]));
+        const usuarioKey = vokeKeys.usuario;
+        const placaKey = vokeKeys.placa;
+        const serialKey = vokeKeys.serial;
+        if (!pendentes.length) {
+            conteudo.innerHTML = '<p class="text-secondary">Nenhuma máquina pendente foi encontrada na planilha-base.</p>';
+            return;
+        }
+        conteudo.innerHTML = `
+            <div style="display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-bottom:12px;">
+                <strong>${pendentes.length} máquina(s) pendente(s)</strong>
+                <input id="filtroListaMaquinasPendentes" type="search" placeholder="Filtrar por usuário, placa ou serial" style="max-width:320px;" oninput="filtrarListaMaquinasPendentes()">
+            </div>
+            <div style="overflow:auto;">
+                <table class="ms-table" id="tabelaMaquinasPendentes" style="width:100%;">
+                    <thead><tr><th>Usuário</th><th>Placa Voke</th><th>Serial Voke</th><th>Setor</th></tr></thead>
+                    <tbody>${pendentes.map(ativo => `<tr>
+                        <td>${escapar(ativo[usuarioKey] || ativo.usuario || ativo.colaborador || '—')}</td>
+                        <td>${escapar(ativo[placaKey] || ativo.placaVoke || '—')}</td>
+                        <td>${escapar(ativo[serialKey] || ativo.serialVoke || ativo.serial || ativo.sn || '—')}</td>
+                        <td>${escapar(ativo.Setor || ativo.setor || ativo.Departamento || '—')}</td>
+                    </tr>`).join('')}</tbody>
+                </table>
+            </div>`;
+    }
+
+    function filtrarListaMaquinasPendentes() {
+        const termo = String(document.getElementById('filtroListaMaquinasPendentes')?.value || '').toLocaleLowerCase('pt-BR');
+        document.querySelectorAll('#tabelaMaquinasPendentes tbody tr').forEach(linha => {
+            linha.style.display = linha.innerText.toLocaleLowerCase('pt-BR').includes(termo) ? '' : 'none';
+        });
     }
 
     function navigateToReport(tab = 'computadores') {
