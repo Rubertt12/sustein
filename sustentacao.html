@@ -1441,6 +1441,18 @@ table{max-width:100%;border-collapse:separate}
 
                 <div class="settings-group-item">
                     <div>
+                        <div class="settings-item-title">Exibir Entregas sem Troca (Positivo) (KPI)</div>
+                        <p class="text-secondary" style="font-size: 14px;">Ativa ou desativa o indicador de equipamentos Positivo importados como TROCA EFETUADA, mas sem placa ou serial Voke. Esses registros não alteram as trocas concluídas nem as máquinas pendentes.</p>
+                    </div>
+                    <div class="config-actions" style="margin-top: 0;">
+                        <label class="switch">
+                            <input type="checkbox" id="toggle-showKpiDeliveryOnly" onchange="toggleDashboardSetting('showKpiDeliveryOnly', this.checked)">
+                            <span class="slider round"></span>
+                        </label>
+                    </div>
+                </div>
+                <div class="settings-group-item">
+                    <div>
                         <div class="settings-item-title">Exibir Total de Setores (KPI)</div>
                         <p class="text-secondary" style="font-size: 14px;">Ativa ou desativa a exibição do card de KPI que mostra o número total de setores cadastrados.</p>
                     </div>
@@ -2051,6 +2063,7 @@ table{max-width:100%;border-collapse:separate}
         showKpiMultipleTrades: true,
         showKpiMonitorProjectProgress: true,
         showKpiMonitorTrades: true,
+        showKpiDeliveryOnly: true,
 
         dashboardCardMinWidth: 280,
         dashboardChartHeight: 220,
@@ -2606,6 +2619,7 @@ table{max-width:100%;border-collapse:separate}
         setKpiCardVisibility('kpi-total-setores', dashboardSettings.showKpiTotalSectors !== false);
         setKpiCardVisibility('kpi-multiple-trades', dashboardSettings.showKpiMultipleTrades !== false);
         setKpiCardVisibility('kpi-total-trocas-monitores', dashboardSettings.showKpiMonitorTrades !== false);
+        setKpiCardVisibility('kpi-delivery-only', dashboardSettings.showKpiDeliveryOnly !== false);
 
         const monitorProgressCard = document.getElementById('card-monitor-project-progress');
         if (monitorProgressCard) {
