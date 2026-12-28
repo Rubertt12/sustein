@@ -1745,6 +1745,7 @@ table{max-width:100%;border-collapse:separate}
                     <div><div class="text-secondary">Já trocadas</div><strong id="conferenciaQtdTrocadas">0</strong></div>
                     <div><div class="text-secondary">Pendentes</div><strong id="conferenciaQtdPendentes">0</strong></div>
                     <div><div class="text-secondary">Não identificadas</div><strong id="conferenciaQtdSemMatch">0</strong></div>
+                    <div><div class="text-secondary">Revisar</div><strong id="conferenciaQtdRevisar">0</strong></div>
                 </div>
             </div>
             <div id="conferenciaResultado" style="overflow:auto;"></div>
@@ -4115,28 +4116,55 @@ table{max-width:100%;border-collapse:separate}
             trocas.forEach(linha => idsDaLinhaConferencia(linha).forEach(id => {
                 if (!mapaTrocas.has(id)) mapaTrocas.set(id, linha);
             }));
+
+            // Confere também contra o relatório interno do Sustein.
+            // Uma máquina marcada como trocada no segundo arquivo, mas ausente no relatório interno,
+            // fica separada para revisão manual, sem ser contabilizada como troca confirmada.
+            const registrosRelatorioInterno = [
+                ...(Array.isArray(trocasRealizadas) ? trocasRealizadas.filter(item => !item.retornadaEstoque) : [])
+            ];
+            const importadosInternos = await db.ativosImportados.toArray();
+            importadosInternos.forEach(item => {
+                const status = normalizarChaveConferencia(item.status || item.Status || '');
+                if (status === 'TROCAEFETUADA' || status === 'ENTREGUE') registrosRelatorioInterno.push(item);
+            });
+            const idsRelatorioInterno = new Set(registrosRelatorioInterno.flatMap(idsDaLinhaConferencia));
+
             resultadoConferenciaTrocas = base.map(linha => {
                 const ids = idsDaLinhaConferencia(linha);
                 const correspondencia = ids.map(id => mapaTrocas.get(id)).find(Boolean) || null;
+                const correspondenciaRelatorio = ids.find(id => idsRelatorioInterno.has(id)) || '';
                 const identificador = ids[0] || '';
+                let status = 'PENDENTE';
+                let motivoRevisao = '';
+                if (!ids.length) status = 'NÃO IDENTIFICADA';
+                else if (correspondencia && correspondenciaRelatorio) status = 'TROCADA';
+                else if (correspondencia && !correspondenciaRelatorio) {
+                    status = 'REVISAR';
+                    motivoRevisao = 'Consta como trocada no arquivo enviado, mas não foi localizada no Relatório de Trocas do Sustein.';
+                }
                 return {
-                    status: correspondencia ? 'TROCADA' : (ids.length ? 'PENDENTE' : 'NÃO IDENTIFICADA'),
+                    status,
+                    motivoRevisao,
                     usuario: valorColunaConferencia(linha, ['USUARIO','COLABORADOR','NOME']),
                     placa: valorColunaConferencia(linha, ['PLACAVOKE','PLACA','PATRIMONIO','ETIQUETA']),
                     serial: valorColunaConferencia(linha, ['SERIAL','SERIE','SN']),
                     setor: valorColunaConferencia(linha, ['SETOR','DEPARTAMENTO']),
                     identificador,
                     ids,
-                    correspondencia
+                    correspondencia,
+                    correspondenciaRelatorio
                 };
             });
             const trocadas = resultadoConferenciaTrocas.filter(x=>x.status==='TROCADA').length;
             const pendentes = resultadoConferenciaTrocas.filter(x=>x.status==='PENDENTE').length;
             const semMatch = resultadoConferenciaTrocas.filter(x=>x.status==='NÃO IDENTIFICADA').length;
+            const revisar = resultadoConferenciaTrocas.filter(x=>x.status==='REVISAR').length;
             document.getElementById('conferenciaResumo').style.display = 'block';
             document.getElementById('conferenciaQtdTrocadas').textContent = trocadas;
             document.getElementById('conferenciaQtdPendentes').textContent = pendentes;
             document.getElementById('conferenciaQtdSemMatch').textContent = semMatch;
+            document.getElementById('conferenciaQtdRevisar').textContent = revisar;
             document.getElementById('btnExportarConferenciaTrocas').style.display = 'inline-flex';
             renderizarResultadoConferenciaTrocas();
             showToast('Conferência concluída: ' + resultadoConferenciaTrocas.length + ' máquinas analisadas.', 'success');
@@ -4156,6 +4184,7 @@ table{max-width:100%;border-collapse:separate}
                 <button class="ms-btn ms-btn-sm ms-btn-secondary" onclick="filtrarResultadoConferencia('TROCADA')">Trocadas</button>
                 <button class="ms-btn ms-btn-sm ms-btn-secondary" onclick="filtrarResultadoConferencia('PENDENTE')">Pendentes</button>
                 <button class="ms-btn ms-btn-sm ms-btn-secondary" onclick="filtrarResultadoConferencia('NÃO IDENTIFICADA')">Não identificadas</button>
+                <button class="ms-btn ms-btn-sm ms-btn-secondary" onclick="filtrarResultadoConferencia('REVISAR')">Revisar (${linhas.filter(x=>x.status==='REVISAR').length})</button>
             </div>
             <div style="overflow:auto;">
                 <table class="ms-table" style="width:100%;min-width:680px;">
@@ -4178,8 +4207,9 @@ table{max-width:100%;border-collapse:separate}
     function exportarConferenciaTrocas() {
         if (!resultadoConferenciaTrocas.length) return;
         const dados = resultadoConferenciaTrocas.map(item => ({
-            Status: item.status, Usuario: item.usuario, 'Placa/Patrimonio': item.placa,
-            'Serial/SN': item.serial, Setor: item.setor, Identificadores: item.ids.join(' | ')
+            Status: item.status, Motivo: item.motivoRevisao, Usuario: item.usuario, 'Placa/Patrimonio': item.placa,
+            'Serial/SN': item.serial, Setor: item.setor, Identificadores: item.ids.join(' | '),
+            'Encontrada no relatório interno': item.correspondenciaRelatorio ? 'SIM' : 'NÃO'
         }));
         const ws = XLSX.utils.json_to_sheet(dados);
         const wb = XLSX.utils.book_new();
