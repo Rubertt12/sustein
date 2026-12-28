@@ -2865,52 +2865,17 @@ table{max-width:100%;border-collapse:separate}
         document.getElementById('kpi-total-setores').innerText = setoresComImportacao.size;
         document.getElementById('kpi-total-trocas-monitores').innerText = trocasMonitores.length;
 
-        // Aplica as configurações do dashboard
         // --- Progresso de Entrega (Projeto) ---
-        // A planilha-base define o universo real do projeto. Só contam como
-        // concluídas as máquinas da base encontradas nas trocas ou no inventário importado.
-        const statusTrocaConcluida = item => String(item?.status || item?.Status || item?.situacao || item?.statusTroca || item?.resultado || '')
-            .normalize('NFD').replace(/[\\u0300-\\u036f]/g, '').trim().toUpperCase() === 'TROCA EFETUADA';
+        // Usar exatamente a mesma fonte do contador do relatório.
+        // O cache do inventário importado precisa ser atualizado aqui: o dashboard
+        // pode ser aberto antes da aba de relatório carregar esse cache.
         const baseProjetoMaquinas = await db.ativos.toArray();
-
-        // O KPI deve usar a mesma fonte e a mesma regra do contador do
-        // Relatório de Trocas Finalizadas. O cruzamento com a planilha-base
-        // era restritivo: descartava trocas válidas sem identificador coincidente.
+        inventarioImportadoRelatorioCache = await db.ativosImportados.toArray();
         const registrosRelatorioTrocas = obterRegistrosComputadoresRelatorio();
+        const statusTrocaConcluida = item => String(
+            item?.status ?? item?.Status ?? item?.situacao ?? item?.statusTroca ?? item?.resultado ?? ''
+        ).normalize('NFD').replace(/[\\u0300-\\u036f]/g, '').trim().toUpperCase() === 'TROCA EFETUADA';
         const deliveredMachines = registrosRelatorioTrocas.filter(statusTrocaConcluida).length;
-        const projectTarget = baseProjetoMaquinas.length;
-        const registrosImportadosProjeto = await db.ativosImportados.toArray();
-        const identificadoresConcluidos = new Set();
-
-        const adicionarIdentificadoresConcluidos = item => {
-            if (!item || item.retornadaEstoque || item.devolvidoEstoque) return;
-            const chaves = Object.keys(item);
-            [
-                item.placaVoke || item[localizarColunaImportacao(chaves, ['PLACA VOKE','PLACA']) || vokeKeys.placa],
-                item.serialVoke || item[localizarColunaImportacao(chaves, ['SERIAL VOKE','SERIAL']) || vokeKeys.serial],
-                item.maquinaPositivo || item.serialMaquina || item[localizarColunaImportacao(chaves, ['POSITIVO','NOME POSITIVO','PLACA POSITIVO','EQUIPAMENTO POSITIVO']) || 'Positivo'],
-                item.serial, item.sn, item.patrimonio
-            ].map(normalizarIdentificadorImportacao).filter(Boolean)
-             .forEach(id => identificadoresConcluidos.add(id));
-        };
-
-        // Cada registro mantido em "Trocas de Computadores" representa uma troca
-        // efetivamente registrada. Não exigir o texto do status aqui: registros antigos
-        // podem ter status vazio ou nomenclatura legada, mas continuam no relatório.
-        trocasRealizadas
-            .filter(item => !item.retornadaEstoque && !item.devolvidoEstoque)
-            .forEach(adicionarIdentificadoresConcluidos);
-
-        // No Inventário Importado, só entram os itens explicitamente marcados como
-        // TROCA EFETUADA; IMPORTADO/PENDENTE não significa troca concluída.
-        registrosImportadosProjeto
-            .filter(item => !item.retornadaEstoque && !item.devolvidoEstoque && statusTrocaConcluida(item))
-            .forEach(adicionarIdentificadoresConcluidos);
-
-        const deliveredMachines = baseProjetoMaquinas.filter(ativo => {
-            const idsBase = identificadoresDoAtivoImportacao(ativo);
-            return idsBase.some(id => identificadoresConcluidos.has(id));
-        }).length;
         const projectTarget = baseProjetoMaquinas.length;
         const remainingMachines = Math.max(projectTarget - deliveredMachines, 0);
 
