@@ -2476,22 +2476,26 @@ table{max-width:100%;border-collapse:separate}
 
         const base = await db.ativos.toArray();
         const importados = await db.ativosImportados.toArray();
-        const identificadoresConcluidos = new Set();
-        const adicionarIdsConcluidos = item => {
+        const identificadoresContabilizados = new Set();
+        const adicionarIdsContabilizados = item => {
             const chaves = Object.keys(item || {});
             [
                 item.placaVoke || item[localizarColunaImportacao(chaves, ['PLACA VOKE','PLACA']) || vokeKeys.placa],
                 item.serialVoke || item[localizarColunaImportacao(chaves, ['SERIAL VOKE','SERIAL']) || vokeKeys.serial],
                 item.maquinaPositivo || item.serialMaquina || item[localizarColunaImportacao(chaves, ['POSITIVO','NOME POSITIVO','PLACA POSITIVO','EQUIPAMENTO POSITIVO']) || 'Positivo'],
                 item.serial, item.sn, item.patrimonio
-            ].map(normalizarIdentificadorImportacao).filter(Boolean).forEach(id => identificadoresConcluidos.add(id));
+            ].map(normalizarIdentificadorImportacao).filter(Boolean).forEach(id => identificadoresContabilizados.add(id));
         };
-        trocasRealizadas.filter(item => !item.retornadaEstoque && !ehEntregaDeMaquina(item)).forEach(adicionarIdsConcluidos);
-        importados.filter(item => ['TROCA EFETUADA','ENTREGUE'].includes(normalizarStatusMovimentacao(item.status || item.Status || 'IMPORTADO'))).forEach(adicionarIdsConcluidos);
+        trocasRealizadas
+            .filter(item => !item.retornadaEstoque && !ehEntregaDeMaquina(item))
+            .forEach(adicionarIdsContabilizados);
+        importados
+            .filter(item => !item.retornadaEstoque && !item.devolvidoEstoque)
+            .forEach(adicionarIdsContabilizados);
 
         const pendentes = base.filter(ativo => {
             const ids = identificadoresDoAtivoImportacao(ativo);
-            return !ids.some(id => identificadoresConcluidos.has(id));
+            return !ids.some(id => identificadoresContabilizados.has(id));
         });
 
         const escapar = valor => String(valor ?? '').replace(/[&<>"']/g, caractere => ({
