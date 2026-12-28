@@ -558,10 +558,10 @@ table{max-width:100%;border-collapse:separate}
                 <div class="kpi-value"><span id="kpi-delivered-project">0</span> / <span id="kpi-total-project">0</span></div>
                 <span class="kpi-sub" id="kpi-remaining-project">0 pendentes</span>
             </div>
-            <div class="kpi-card" id="kpi-card-delivery-only" data-kpi-id="kpi-card-delivery-only" draggable="true" title="Equipamentos Positivo entregues sem substituição; não entram nas trocas efetuadas">
-                <span class="kpi-title">Entregas sem troca (Positivo)</span>
+            <div class="kpi-card interactive" id="kpi-card-delivery-only" data-kpi-id="kpi-card-delivery-only" draggable="true" title="Entregas sem troca registradas no relatório; não entram nas trocas efetuadas">
+                <span class="kpi-title">Entregues sem troca</span>
                 <div id="kpi-delivery-only" class="kpi-value">0</div>
-                <span class="kpi-sub">Não reduz máquinas pendentes</span>
+                <span class="kpi-sub">Separado das trocas efetuadas</span>
             </div>
         </div>
 
@@ -2897,12 +2897,12 @@ table{max-width:100%;border-collapse:separate}
         const baseProjetoMaquinas = await db.ativos.toArray();
         inventarioImportadoRelatorioCache = await db.ativosImportados.toArray();
         const registrosRelatorioTrocas = obterRegistrosComputadoresRelatorio();
-        const entregasPositivoSemTroca = registrosRelatorioTrocas.filter(ehEntregaPositivoSemTroca).length;
+        const entregasPositivoSemTroca = registrosRelatorioTrocas.filter(ehEntregaSemTrocaRelatorio).length;
         const deliveredMachines = registrosRelatorioTrocas.filter(ehTrocaComputadorConcluidaRelatorio).length;
         const projectTarget = baseProjetoMaquinas.length;
         const remainingMachines = Math.max(projectTarget - deliveredMachines, 0);
 
-        document.getElementById('kpi-delivery-only').innerText = entregasPositivoSemTroca;
+        document.getElementById('kpi-delivery-only').innerText = entregasSemTroca;
         document.getElementById('kpi-delivered-project').innerText = deliveredMachines;
         document.getElementById('kpi-total-project').innerText = projectTarget;
         document.getElementById('kpi-remaining-project').innerText = `${remainingMachines} pendentes`;
@@ -3254,21 +3254,30 @@ table{max-width:100%;border-collapse:separate}
         return registros;
     }
 
-    function ehEntregaPositivoSemTroca(item) {
-        if (!item || !item.__importado || item.retornadaEstoque || ehEntregaDeMaquina(item)) return false;
+    function ehEntregaSemTrocaRelatorio(item) {
+        if (!item || !item.__importado || item.retornadaEstoque || item.devolvidoEstoque) return false;
+        const status = normalizarStatusMovimentacao(
+            item.status ?? item.Status ?? item.situacao ?? item.statusTroca ?? item.resultado ?? ''
+        );
+        // Qualquer registro marcado como ENTREGUE no relatório vai para o KPI separado.
+        if (status === 'ENTREGUE' || status === 'ENTREGUE AO USUARIO' || status === 'ENTREGA REALIZADA') return true;
+
+        // Mantém a regra dos equipamentos identificados somente pelo patrimônio Positivo.
+        if (ehEntregaDeMaquina(item) || status !== 'TROCA EFETUADA') return false;
         const chaves = Object.keys(item || {});
-        const placa = item[localizarColunaImportacao(chaves, ['PLACA VOKE','PLACA']) || vokeKeys.placa];
-        const serial = item[localizarColunaImportacao(chaves, ['SERIAL VOKE','SERIAL']) || vokeKeys.serial];
-        const positivo = item[localizarColunaImportacao(chaves, ['POSITIVO','NOME POSITIVO','PLACA POSITIVO','EQUIPAMENTO POSITIVO']) || 'Positivo'];
-        const status = normalizarStatusMovimentacao(item.status ?? item.Status ?? item.situacao ?? item.statusTroca ?? item.resultado ?? '');
-        return status === 'TROCA EFETUADA' &&
-            !!normalizarIdentificadorImportacao(positivo) &&
+        const placaKey = localizarColunaImportacao(chaves, ['PLACA VOKE','PLACA']);
+        const serialKey = localizarColunaImportacao(chaves, ['SERIAL VOKE','SERIAL']);
+        const positivoKey = localizarColunaImportacao(chaves, ['POSITIVO','NOME POSITIVO','PLACA POSITIVO','EQUIPAMENTO POSITIVO']);
+        const placa = placaKey ? item[placaKey] : item[vokeKeys.placa];
+        const serial = serialKey ? item[serialKey] : item[vokeKeys.serial];
+        const positivo = positivoKey ? item[positivoKey] : item['Positivo'];
+        return !!normalizarIdentificadorImportacao(positivo) &&
             !normalizarIdentificadorImportacao(placa) &&
             !normalizarIdentificadorImportacao(serial);
     }
 
     function ehTrocaComputadorConcluidaRelatorio(item) {
-        if (!item || item.retornadaEstoque || ehEntregaDeMaquina(item) || ehEntregaPositivoSemTroca(item)) return false;
+        if (!item || item.retornadaEstoque || ehEntregaDeMaquina(item) || ehEntregaSemTrocaRelatorio(item)) return false;
         // Linhas da aba "Trocas Computadores" já representam trocas finalizadas.
         // No Inventário Importado, exigir status explícito e evidência de troca real.
         if (item.__importado) {
