@@ -3115,7 +3115,7 @@ table{max-width:100%;border-collapse:separate}
     async function marcarTodosInventariadosComoTroca() {
         try {
             const registros = await db.ativosImportados.toArray();
-            const pendentes = registros.filter(item => String(item.status || item.Status || 'IMPORTADO').trim().toUpperCase() !== 'TROCA EFETUADA');
+            const pendentes = registros.filter(item => String(item.status || item.Status || 'IMPORTADO').trim().toUpperCase() === 'IMPORTADO');
             if (!pendentes.length) {
                 showToast('Todos os equipamentos importados já estão como TROCA EFETUADA.', 'info');
                 return;
