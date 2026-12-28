@@ -6323,22 +6323,26 @@ table{max-width:100%;border-collapse:separate}
         renderizarComparacaoDuplicacoes();
     }
 
-    function atualizarContadorTrocasEfetuadasRelatorio() {
+    async function atualizarContadorTrocasEfetuadasRelatorio() {
         const contador = document.getElementById('total-trocas-efetuadas-relatorio');
         if (!contador) return;
-        const registros = obterRegistrosComputadoresRelatorio();
-        const idsContados = new Set();
-        let total = 0;
-        registros.forEach(item => {
-            const status = String(item.status || item.Status || '').trim().normalize('NFD').replace(/[\\u0300-\\u036f]/g,'').toUpperCase();
-            if (status !== 'TROCA EFETUADA') return;
-            const identificadores = [item.placaVoke,item.serialVoke,item.maquinaPositivo,item.serialMaquina]
-                .map(normalizarIdentificadorImportacao).filter(Boolean);
-            if (identificadores.some(id => idsContados.has(id))) return;
-            total++;
-            identificadores.forEach(id => idsContados.add(id));
-        });
-        contador.textContent = String(total);
+        try {
+            // Busca a base persistida para não depender do cache da aba Inventário Importado.
+            if (typeof db !== 'undefined' && db.ativosImportados) {
+                inventarioImportadoRelatorioCache = await db.ativosImportados.toArray();
+            }
+            const registros = obterRegistrosComputadoresRelatorio();
+            const normalizarStatusContador = valor => String(valor || '').trim().normalize('NFD').replace(/[\u0300-\u036f]/g, '').toUpperCase();
+            // Conta cada linha exibida que esteja marcada como troca efetuada.
+            // Não deduplica por serial/placa: o contador deve refletir os registros do relatório.
+            const total = registros.filter(item => {
+                const status = item.status ?? item.Status ?? item.situacao ?? item.statusTroca ?? item.resultado ?? '';
+                return normalizarStatusContador(status) === 'TROCA EFETUADA';
+            }).length;
+            contador.textContent = String(total);
+        } catch (erro) {
+            console.error('Erro ao atualizar contador de trocas efetuadas:', erro);
+        }
     }
 
     function atualizarVisualizacaoRelatorio() {
