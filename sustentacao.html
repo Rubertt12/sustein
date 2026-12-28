@@ -4071,7 +4071,7 @@ table{max-width:100%;border-collapse:separate}
     }
 
     function normalizarChaveConferencia(valor) {
-        return String(valor ?? '').normalize('NFD').replace(/[\\u0300-\\u036f]/g,'').toUpperCase().replace(/[^A-Z0-9]/g,'');
+        return String(valor ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toUpperCase().replace(/[^A-Z0-9]/g,'');
     }
 
     function idsDaLinhaConferencia(linha) {
