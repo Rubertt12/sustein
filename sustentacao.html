@@ -2475,18 +2475,23 @@ table{max-width:100%;border-collapse:separate}
         document.getElementById('modalMaquinasPendentes')?.classList.add('active');
 
         const base = await db.ativos.toArray();
-        const finalizados = obterRegistrosComputadoresRelatorio();
-        const identificadoresFinalizados = new Set(finalizados.flatMap(item => [
-            item.placaVoke, item.serialVoke, item.maquinaPositivo, item.serialMaquina
-        ]).map(normalizarIdentificadorImportacao).filter(Boolean));
+        const importados = await db.ativosImportados.toArray();
+        const identificadoresConcluidos = new Set();
+        const adicionarIdsConcluidos = item => {
+            const chaves = Object.keys(item || {});
+            [
+                item.placaVoke || item[localizarColunaImportacao(chaves, ['PLACA VOKE','PLACA']) || vokeKeys.placa],
+                item.serialVoke || item[localizarColunaImportacao(chaves, ['SERIAL VOKE','SERIAL']) || vokeKeys.serial],
+                item.maquinaPositivo || item.serialMaquina || item[localizarColunaImportacao(chaves, ['POSITIVO','NOME POSITIVO','PLACA POSITIVO','EQUIPAMENTO POSITIVO']) || 'Positivo'],
+                item.serial, item.sn, item.patrimonio
+            ].map(normalizarIdentificadorImportacao).filter(Boolean).forEach(id => identificadoresConcluidos.add(id));
+        };
+        trocasRealizadas.filter(item => !item.retornadaEstoque && !ehEntregaDeMaquina(item)).forEach(adicionarIdsConcluidos);
+        importados.filter(item => ['TROCA EFETUADA','ENTREGUE'].includes(normalizarStatusMovimentacao(item.status || item.Status || 'IMPORTADO'))).forEach(adicionarIdsConcluidos);
 
         const pendentes = base.filter(ativo => {
-            const ids = [
-                ativo[vokeKeys.placa], ativo[vokeKeys.serial],
-                ativo[vokeKeys.usuario] && ativo[vokeKeys.positivo],
-                ativo.placaVoke, ativo.serialVoke, ativo.maquinaPositivo, ativo.serial, ativo.sn, ativo.patrimonio
-            ].map(normalizarIdentificadorImportacao).filter(Boolean);
-            return !ids.some(id => identificadoresFinalizados.has(id));
+            const ids = identificadoresDoAtivoImportacao(ativo);
+            return !ids.some(id => identificadoresConcluidos.has(id));
         });
 
         const escapar = valor => String(valor ?? '').replace(/[&<>"']/g, caractere => ({
