@@ -8497,10 +8497,42 @@ function coletarDadosDevolucaoEstoqueGeral(){
  let auditoria=[];try{auditoria=JSON.parse(localStorage.getItem(SUSTEIN_AUDITORIA_KEY)||'[]');if(!Array.isArray(auditoria))auditoria=[];}catch(e){auditoria=[];}
  auditoria=auditoria.filter(r=>/ESTOQUE TI|DEVOLUÇÃO|DEVOLUCAO|ENTREGA/i.test([r.entidade,r.tipo,r.observacao,r.origem].join(' ')));
  const movimentacoes=[];(Array.isArray(controleMaquinasPositivo)?controleMaquinasPositivo:[]).forEach(m=>(Array.isArray(m.historico)?m.historico:[]).forEach(h=>movimentacoes.push({idMaquina:m.id||'',modelo:m.modelo||m.maquinaPositivo||'',sn:m.serialMaquina||'',etiqueta:m.placaVoke||m.serialVoke||'',statusAtual:m.status||'',...h})));
- return {formato:'SUSTEIN_DEVOLUCAO_ESTOQUE_TI',versao:1,exportadoEm:new Date().toISOString(),maquinas:Array.isArray(controleMaquinasPositivo)?controleMaquinasPositivo:[],entregas,movimentacoes,auditoria};
+ return {formato:'SUSTEIN_DEVOLUCAO_ESTOQUE_TI',versao:2,exportadoEm:new Date().toISOString(),maquinas:Array.isArray(controleMaquinasPositivo)?controleMaquinasPositivo:[],entregas,movimentacoes,auditoria};
 }
 function baixarArquivoDevolucaoEstoque(nome,conteudo,tipo){
  const blob=new Blob([conteudo],{type:tipo}),url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download=nome;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1500);
+}
+function valorTabelaDevolucaoEstoque(valor){
+ if(valor===null||valor===undefined)return '';
+ if(typeof valor==='object')return JSON.stringify(valor);
+ return String(valor);
+}
+function montarTabelaDevolucaoEstoque(lista){
+ const itens=Array.isArray(lista)?lista:[],campos=[];
+ itens.forEach(item=>{if(item&&typeof item==='object')Object.keys(item).forEach(k=>{if(!campos.includes(k))campos.push(k);});});
+ return {campos,linhas:itens.map(item=>campos.map(c=>valorTabelaDevolucaoEstoque(item?.[c])))};
+}
+function escaparCelulaTxtDevolucaoEstoque(valor){
+ return valorTabelaDevolucaoEstoque(valor).replace(/\r?\n/g,' ').replace(/\|/g,'\\|');
+}
+function montarTabelaTxtDevolucaoEstoque(titulo,lista){
+ const t=montarTabelaDevolucaoEstoque(lista);
+ if(!t.campos.length)return '## '+titulo+'\n\n_(Sem registros)_\n';
+ const linha=valores=>'| '+valores.map(escaparCelulaTxtDevolucaoEstoque).join(' | ')+' |';
+ return '## '+titulo+'\n\n'+linha(t.campos)+'\n'+linha(t.campos.map(()=> '---'))+'\n'+t.linhas.map(l=>linha(l)).join('\n')+'\n';
+}
+function exportarTxtDevolucaoEstoque(d){
+ return ['SUSTEIN — DEVOLUÇÃO / ESTOQUE TI','Formato: '+d.formato,'Versão: '+d.versao,'Exportado em: '+d.exportadoEm,'',montarTabelaTxtDevolucaoEstoque('Máquinas',d.maquinas),montarTabelaTxtDevolucaoEstoque('Entregas',d.entregas),montarTabelaTxtDevolucaoEstoque('Movimentações',d.movimentacoes),montarTabelaTxtDevolucaoEstoque('Auditoria',d.auditoria)].join('\n');
+}
+function adicionarPlanilhaTabelaDevolucaoEstoque(wb,nome,lista){
+ const t=montarTabelaDevolucaoEstoque(lista),aoa=[t.campos.length?t.campos:['Sem registros'],...t.linhas];
+ const ws=XLSX.utils.aoa_to_sheet(aoa);
+ if(t.campos.length){
+  ws['!autofilter']={ref:XLSX.utils.encode_range({s:{r:0,c:0},e:{r:Math.max(0,t.linhas.length),c:t.campos.length-1}})};
+  ws['!cols']=t.campos.map(c=>({wch:Math.min(36,Math.max(14,c.length+3))}));
+  ws['!freeze']={xSplit:0,ySplit:1};
+ }
+ XLSX.utils.book_append_sheet(wb,ws,nome);
 }
 function abrirModalIoDevolucaoEstoque(titulo,opcoes){
  document.getElementById('modalIoDevolucaoEstoque')?.remove();const modal=document.createElement('div');modal.id='modalIoDevolucaoEstoque';modal.className='machine-dialog-backdrop';
@@ -8509,8 +8541,37 @@ function abrirModalIoDevolucaoEstoque(titulo,opcoes){
 }
 function abrirOpcoesExportacaoDevolucaoEstoque(){
  const {modal,fechar}=abrirModalIoDevolucaoEstoque('Exportar dados','<button type="button" class="machine-btn machine-btn-primary" data-format="txt"><span class="material-symbols-rounded">description</span> TXT</button><button type="button" class="machine-btn machine-btn-primary" data-format="xlsx"><span class="material-symbols-rounded">table_view</span> Excel (.xlsx)</button>');
- modal.querySelector('[data-format="txt"]').addEventListener('click',()=>{baixarArquivoDevolucaoEstoque('sustein-devolucao-estoque-ti.txt',JSON.stringify(coletarDadosDevolucaoEstoqueGeral(),null,2),'text/plain;charset=utf-8');fechar();showToast('Exportação TXT concluída.','success');});
- modal.querySelector('[data-format="xlsx"]').addEventListener('click',()=>{if(typeof XLSX==='undefined')return showToast('Biblioteca Excel indisponível. Verifique sua conexão e tente novamente.','error');const d=coletarDadosDevolucaoEstoqueGeral(),wb=XLSX.utils.book_new();XLSX.utils.book_append_sheet(wb,XLSX.utils.aoa_to_sheet([['Campo','Valor'],['Formato',d.formato],['Versão',d.versao],['Exportado em',d.exportadoEm]]),'Informações');[['Máquinas',d.maquinas],['Entregas',d.entregas],['Movimentações',d.movimentacoes],['Auditoria',d.auditoria]].forEach(([nome,lista])=>XLSX.utils.book_append_sheet(wb,XLSX.utils.aoa_to_sheet([['Dados JSON'],...lista.map(item=>[JSON.stringify(item)])]),nome));XLSX.writeFile(wb,'sustein-devolucao-estoque-ti.xlsx');fechar();showToast('Exportação Excel concluída.','success');});
+ modal.querySelector('[data-format="txt"]').addEventListener('click',()=>{const d=coletarDadosDevolucaoEstoqueGeral();baixarArquivoDevolucaoEstoque('sustein-devolucao-estoque-ti.txt',exportarTxtDevolucaoEstoque(d),'text/plain;charset=utf-8');fechar();showToast('Exportação TXT em tabelas concluída.','success');});
+ modal.querySelector('[data-format="xlsx"]').addEventListener('click',()=>{if(typeof XLSX==='undefined')return showToast('Biblioteca Excel indisponível. Verifique sua conexão e tente novamente.','error');const d=coletarDadosDevolucaoEstoqueGeral(),wb=XLSX.utils.book_new();XLSX.utils.book_append_sheet(wb,XLSX.utils.aoa_to_sheet([['Informação','Valor'],['Formato',d.formato],['Versão',d.versao],['Exportado em',d.exportadoEm]]),'Informações');adicionarPlanilhaTabelaDevolucaoEstoque(wb,'Máquinas',d.maquinas);adicionarPlanilhaTabelaDevolucaoEstoque(wb,'Entregas',d.entregas);adicionarPlanilhaTabelaDevolucaoEstoque(wb,'Movimentações',d.movimentacoes);adicionarPlanilhaTabelaDevolucaoEstoque(wb,'Auditoria',d.auditoria);XLSX.writeFile(wb,'sustein-devolucao-estoque-ti.xlsx');fechar();showToast('Excel exportado com colunas organizadas e filtros.','success');});
+}
+function lerValorTabelaDevolucaoEstoque(valor){
+ if(typeof valor!=='string')return valor;
+ const v=valor.trim();if(!v)return '';
+ if((v.startsWith('{')&&v.endsWith('}'))||(v.startsWith('[')&&v.endsWith(']'))){try{return JSON.parse(v);}catch(e){}}
+ return valor;
+}
+function lerPlanilhaDevolucaoEstoque(wb,nome){
+ const ws=wb.Sheets[nome];if(!ws)return[];
+ return XLSX.utils.sheet_to_json(ws,{defval:'',raw:false}).filter(row=>Object.keys(row).some(k=>String(row[k]).trim()!=='')).map(row=>Object.fromEntries(Object.entries(row).map(([k,v])=>[k,lerValorTabelaDevolucaoEstoque(v)])));
+}
+function dividirLinhaTabelaTxtDevolucaoEstoque(linha){
+ return linha.trim().replace(/^\|/,'').replace(/\|$/,'').split(/(?<!\\)\|/).map(v=>v.trim().replace(/\\\|/g,'|'));
+}
+function importarTxtDevolucaoEstoque(texto){
+ const linhas=texto.replace(/^\uFEFF/,'').split(/\r?\n/),dados={formato:'SUSTEIN_DEVOLUCAO_ESTOQUE_TI',maquinas:[],entregas:[],movimentacoes:[],auditoria:[]};
+ const mapa={'Máquinas':'maquinas','Entregas':'entregas','Movimentações':'movimentacoes','Auditoria':'auditoria'};
+ let chave=null,cabecalho=null;
+ for(let i=0;i<linhas.length;i++){
+  const l=linhas[i].trim();const sec=l.match(/^##\s+(.+)$/);
+  if(sec){chave=mapa[sec[1].trim()];cabecalho=null;continue;}
+  if(!chave||!l.startsWith('|'))continue;
+  const celulas=dividirLinhaTabelaTxtDevolucaoEstoque(l);
+  if(!cabecalho){cabecalho=celulas;continue;}
+  if(celulas.every(v=>/^:?-{3,}:?$/.test(v)))continue;
+  const obj={};cabecalho.forEach((c,j)=>{obj[c]=lerValorTabelaDevolucaoEstoque(celulas[j]??'');});
+  if(Object.keys(obj).some(k=>obj[k]!==''))dados[chave].push(obj);
+ }
+ return dados;
 }
 function abrirOpcoesImportacaoDevolucaoEstoque(){
  const {modal,fechar}=abrirModalIoDevolucaoEstoque('Importar dados','<button type="button" class="machine-btn machine-btn-primary" data-format="txt"><span class="material-symbols-rounded">description</span> TXT</button><button type="button" class="machine-btn machine-btn-primary" data-format="xlsx"><span class="material-symbols-rounded">table_view</span> Excel (.xlsx)</button>');
@@ -8521,11 +8582,18 @@ async function importarArquivoDevolucaoEstoqueGeral(event){
  const arquivo=event.target.files?.[0];if(!arquivo)return;
  try{
   let dados;
-  if(/\.(xlsx|xls)$/i.test(arquivo.name)){if(typeof XLSX==='undefined')throw new Error('Biblioteca Excel indisponível. Verifique sua conexão.');const wb=XLSX.read(await arquivo.arrayBuffer(),{type:'array'});const lerAba=nome=>{const ws=wb.Sheets[nome];if(!ws)return[];return XLSX.utils.sheet_to_json(ws,{header:1,defval:''}).slice(1).map(row=>row[0]).filter(Boolean).map(v=>typeof v==='string'?JSON.parse(v):v);};dados={formato:'SUSTEIN_DEVOLUCAO_ESTOQUE_TI',maquinas:lerAba('Máquinas'),entregas:lerAba('Entregas'),auditoria:lerAba('Auditoria')};}
-  else dados=JSON.parse((await arquivo.text()).replace(/^\uFEFF/,''));
-  if(!dados||!Array.isArray(dados.maquinas))throw new Error('Arquivo inválido: não encontrei a lista de máquinas do módulo.');
+  if(/\.(xlsx|xls)$/i.test(arquivo.name)){
+   if(typeof XLSX==='undefined')throw new Error('Biblioteca Excel indisponível. Verifique sua conexão.');
+   const wb=XLSX.read(await arquivo.arrayBuffer(),{type:'array'});
+   dados={formato:'SUSTEIN_DEVOLUCAO_ESTOQUE_TI',maquinas:lerPlanilhaDevolucaoEstoque(wb,'Máquinas'),entregas:lerPlanilhaDevolucaoEstoque(wb,'Entregas'),movimentacoes:lerPlanilhaDevolucaoEstoque(wb,'Movimentações'),auditoria:lerPlanilhaDevolucaoEstoque(wb,'Auditoria')};
+  }else{
+   const texto=(await arquivo.text()).replace(/^\uFEFF/,'');
+   try{dados=JSON.parse(texto);}catch(e){dados=importarTxtDevolucaoEstoque(texto);}
+  }
+  if(!dados||!Array.isArray(dados.maquinas))throw new Error('Arquivo inválido: não encontrei a tabela de máquinas.');
   if(!confirm('A importação substituirá os dados atuais de Máquinas em uso / Estoque TI e os registros de entrega deste módulo. Deseja continuar?'))return;
-  const maquinas=dados.maquinas;if(maquinas.some(m=>!m||typeof m!=='object'||!m.status))throw new Error('O arquivo contém máquinas com estrutura inválida.');
+  const maquinas=dados.maquinas;
+  if(maquinas.some(m=>!m||typeof m!=='object'||!m.status))throw new Error('A tabela Máquinas contém registros sem status válido.');
   controleMaquinasPositivo=maquinas;salvarControleMaquinasPositivo();
   const entregas=Array.isArray(dados.entregas)?dados.entregas:[];
   trocasRealizadas=(Array.isArray(trocasRealizadas)?trocasRealizadas:[]).filter(r=>String(r.tipoRegistro||'').toUpperCase()!=='ENTREGA_ESTOQUE'&&!/ENTREGA DE MÁQUINA/i.test(String(r.status||'')));trocasRealizadas.push(...entregas);salvarTudo();
