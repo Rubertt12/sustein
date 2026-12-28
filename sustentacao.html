@@ -2853,22 +2853,38 @@ table{max-width:100%;border-collapse:separate}
         // Aplica as configurações do dashboard
         // --- NEW: Progresso de Entrega (Projeto) ---
         const totalMachinesInBase = await db.ativos.count();
-        const baseAtivosParaProgresso = await db.ativos.toArray();
         const importedForProgress = await db.ativosImportados.toArray();
-        const baseIdentifiers = new Set(baseAtivosParaProgresso.flatMap(item => [
-            item.placaVoke, item.serialVoke, item.maquinaPositivo, item.serial, item.sn, item.patrimonio
-        ].map(normalizarIdentificadorImportacao)).filter(Boolean));
-        const importedAdditionalCount = importedForProgress.filter(item => {
+
+        // Conta somente equipamentos com troca realmente concluída.
+        // As trocas registradas no fluxo normal já representam trocas efetuadas.
+        // No Inventário Importado, só entram os status TROCA EFETUADA e ENTREGUE.
+        // A identificação cruzada evita contar duas vezes o mesmo equipamento.
+        const identificadoresConcluidos = new Set();
+        let deliveredMachines = 0;
+        const extrairIdentificadoresComputador = item => {
             const keys = Object.keys(item || {});
-            const identifiers = [
-                item[localizarColunaImportacao(keys,['PLACA VOKE','PLACA']) || vokeKeys.placa],
-                item[localizarColunaImportacao(keys,['SERIAL VOKE','SERIAL']) || vokeKeys.serial],
-                item[localizarColunaImportacao(keys,['POSITIVO','NOME POSITIVO','PLACA POSITIVO']) || 'Positivo']
+            return [
+                item.placaVoke || item[localizarColunaImportacao(keys,['PLACA VOKE','PLACA']) || vokeKeys.placa],
+                item.serialVoke || item[localizarColunaImportacao(keys,['SERIAL VOKE','SERIAL']) || vokeKeys.serial],
+                item.maquinaPositivo || item.serialMaquina || item[localizarColunaImportacao(keys,['POSITIVO','NOME POSITIVO','PLACA POSITIVO']) || 'Positivo'],
+                item.serial, item.sn, item.patrimonio
             ].map(normalizarIdentificadorImportacao).filter(Boolean);
-            return !identifiers.length || !identifiers.some(id => baseIdentifiers.has(id));
-        }).length;
-        // Importados entram na quantidade contabilizada como entrega, sem aumentar a meta total do projeto.
-        const deliveredMachines = registrosComputadoresDashboard.length + importedAdditionalCount;
+        };
+        const registrarConcluidoUmaVez = item => {
+            const identificadores = extrairIdentificadoresComputador(item);
+            if (identificadores.some(id => identificadoresConcluidos.has(id))) return;
+            deliveredMachines++;
+            identificadores.forEach(id => identificadoresConcluidos.add(id));
+        };
+
+        trocasRealizadas
+            .filter(item => !item.retornadaEstoque && !ehEntregaDeMaquina(item))
+            .forEach(registrarConcluidoUmaVez);
+
+        importedForProgress
+            .filter(item => ['TROCA EFETUADA','ENTREGUE'].includes(String(item.status || item.Status || 'IMPORTADO').trim().normalize('NFD').replace(/[\\u0300-\\u036f]/g,'').toUpperCase()))
+            .forEach(registrarConcluidoUmaVez);
+
         const configuredTarget = Number(dashboardSettings.deliveryProjectTarget) || 0;
         const projectTarget = configuredTarget > 0 ? configuredTarget : totalMachinesInBase;
         const remainingMachines = Math.max(projectTarget - deliveredMachines, 0);
