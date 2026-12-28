@@ -771,6 +771,14 @@ table{max-width:100%;border-collapse:separate}
                 </div>
             </div>
             <div id="relatorioContainerComputadores" class="report-body">
+                <div class="kpi-card" id="contador-trocas-finalizadas" style="margin:0 0 16px 0;display:flex;align-items:center;justify-content:space-between;gap:12px;padding:16px 20px;">
+                    <div>
+                        <span class="kpi-title">Máquinas com troca efetuada</span>
+                        <div class="kpi-value" id="total-trocas-efetuadas-relatorio">0</div>
+                        <span class="kpi-sub">Total atualizado conforme os registros deste relatório</span>
+                    </div>
+                    <span class="material-symbols-rounded" style="font-size:32px;color:var(--accent-color);">task_alt</span>
+                </div>
                 <div class="table-container">
                     <table id="tabelaTrocas">
                         <thead>
@@ -6315,7 +6323,26 @@ table{max-width:100%;border-collapse:separate}
         renderizarComparacaoDuplicacoes();
     }
 
+    function atualizarContadorTrocasEfetuadasRelatorio() {
+        const contador = document.getElementById('total-trocas-efetuadas-relatorio');
+        if (!contador) return;
+        const registros = obterRegistrosComputadoresRelatorio();
+        const idsContados = new Set();
+        let total = 0;
+        registros.forEach(item => {
+            const status = String(item.status || item.Status || '').trim().normalize('NFD').replace(/[\\u0300-\\u036f]/g,'').toUpperCase();
+            if (status !== 'TROCA EFETUADA') return;
+            const identificadores = [item.placaVoke,item.serialVoke,item.maquinaPositivo,item.serialMaquina]
+                .map(normalizarIdentificadorImportacao).filter(Boolean);
+            if (identificadores.some(id => idsContados.has(id))) return;
+            total++;
+            identificadores.forEach(id => idsContados.add(id));
+        });
+        contador.textContent = String(total);
+    }
+
     function atualizarVisualizacaoRelatorio() {
+        atualizarContadorTrocasEfetuadasRelatorio();
         if (reportTabAtual === 'entregas') {
             atualizarTabelaEntregasMaquinas();
         } else if (reportTabAtual === 'computadores') {
