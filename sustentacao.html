@@ -2068,6 +2068,8 @@ table{max-width:100%;border-collapse:separate}
         ...defaultDashboardSettings,
         ...savedDashboardSettings
     };
+    // O projeto de máquinas tem quantidade fixa e não deve herdar metas antigas.
+    dashboardSettings.deliveryProjectTarget = 230;
     // These will be initialized in DOMContentLoaded or have default values
     let dockPosition = localStorage.getItem('dockPosition') || 'left'; // Initialized here
     let sideDockMode = localStorage.getItem('sideDockMode') || 'traditional'; // Initialized here
