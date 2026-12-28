@@ -730,6 +730,9 @@ table{max-width:100%;border-collapse:separate}
                     <button onclick="revisarDuplicacoesRelatorio()" class="ms-btn ms-btn-secondary ms-btn-sm" title="Localizar e remover registros duplicados pelo identificador do equipamento">
                         <span class="material-symbols-rounded">content_copy</span> Revisar duplicações
                     </button>
+                    <button id="btn-atualizar-status-inventario" onclick="marcarTodosInventariadosComoTroca()" class="ms-btn ms-btn-primary ms-btn-sm" style="display:none;" title="Alterar todos os registros com status IMPORTADO para TROCA EFETUADA">
+                        <span class="material-symbols-rounded">published_with_changes</span> Atualizar status
+                    </button>
                 </div>
             </div>
             <div id="relatorioContainerComputadores" class="report-body">
@@ -764,11 +767,6 @@ table{max-width:100%;border-collapse:separate}
                 <div id="emptyRelatorioEntregas" class="empty-state-box" style="display:none;padding:40px;"><p>Nenhuma entrega de máquina encontrada.</p></div>
             </div>
             <div id="relatorioContainerInventario" class="report-body" style="display:none;">
-                <div style="display:flex;justify-content:flex-end;gap:8px;flex-wrap:wrap;margin:0 0 12px;">
-                    <button id="btn-marcar-todos-inventario-troca" onclick="marcarTodosInventariadosComoTroca()" class="ms-btn ms-btn-sm">
-                        <span class="material-symbols-rounded">done_all</span> Marcar todos como troca efetuada
-                    </button>
-                </div>
                 <div class="table-container">
                     <table id="tabelaInventarioImportado">
                         <thead><tr>
@@ -3124,7 +3122,7 @@ table{max-width:100%;border-collapse:separate}
                 'Confirmar alteração em lote',
                 'Serão atualizados <b>' + pendentes.length + '</b> equipamento(s) do Inventário Importado para <b>TROCA EFETUADA</b>. Nenhum registro será excluído ou criado no relatório de trocas. Deseja continuar?',
                 async () => {
-                    const botao = document.getElementById('btn-marcar-todos-inventario-troca');
+                    const botao = document.getElementById('btn-atualizar-status-inventario');
                     if (botao) botao.disabled = true;
                     try {
                         await db.transaction('rw', db.ativosImportados, async () => {
@@ -3187,6 +3185,8 @@ table{max-width:100%;border-collapse:separate}
         document.getElementById('relatorioContainerEntregas').style.display = tabName === 'entregas' ? 'block' : 'none';
         document.getElementById('relatorioContainerMonitores').style.display = tabName === 'monitores' ? 'block' : 'none';
         document.getElementById('relatorioContainerInventario').style.display = tabName === 'inventario' ? 'block' : 'none';
+        const btnAtualizarStatusInventario = document.getElementById('btn-atualizar-status-inventario');
+        if (btnAtualizarStatusInventario) btnAtualizarStatusInventario.style.display = tabName === 'inventario' ? 'inline-flex' : 'none';
         document.querySelector('.view-toggle-buttons').style.display = tabName === 'entregas' ? 'none' : 'flex';
         if (tabName === 'inventario') {
             paginaAtual = 1;
