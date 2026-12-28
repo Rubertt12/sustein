@@ -10059,7 +10059,7 @@ table{max-width:100%}
 @media(max-width:600px){
   #dashboardCollapsibleContent .kpi-container,
   #dashboardCollapsibleContent .charts-row{grid-template-columns:repeat(2,minmax(0,1fr))!important;grid-auto-rows:auto;gap:10px}
-  #dashboardCollapsibleContent .kpi-card[data-resize-id],
+  #dashboardCollapsibleContent .kpi-card[data-resize-id]{grid-column:span 2!important;grid-row:auto!important;min-height:70px!important;height:auto!important}
   #dashboardCollapsibleContent .charts-row>.card[data-resize-id]{grid-column:span 2!important;grid-row:auto!important;min-height:110px!important;height:auto!important}
   #dashboardCollapsibleContent [data-resize-id]>.sustein-resize-grip{display:none!important}
 }
@@ -10075,6 +10075,7 @@ const DEFAULTS={
 'kpi-card-multiple-trades':{cols:4,rows:9},
 'kpi-card-monitor-trades':{cols:4,rows:9},
 'kpi-card-project-progress':{cols:4,rows:9},
+'kpi-card-delivery-only':{cols:4,rows:9},
 'card-computer-sector-chart':{cols:6,rows:20},
 'card-recent-activity-feed':{cols:6,rows:20},
 'card-appointments-feed':{cols:6,rows:20},
@@ -10084,14 +10085,14 @@ const DEFAULTS={
 const clamp=(n,min,max)=>Math.max(min,Math.min(max,n));
 function read(){try{return JSON.parse(localStorage.getItem(KEY)||'{}')||{}}catch(_){return {}}}
 function save(v){try{localStorage.setItem(KEY,JSON.stringify(v))}catch(_){}}
-function limits(id){return id.startsWith('kpi-')?{min:3,max:12}:{min:4,max:12}}
+function limits(id){return id.startsWith('kpi-')?{min:1,max:12}:{min:4,max:12}}
 function addHandles(){
 const sizes=read();
 Object.keys(DEFAULTS).forEach(id=>{
 const el=document.getElementById(id);if(!el)return;
 const lim=limits(id),size=sizes[id]||DEFAULTS[id];
 const cols=clamp(Number(size.cols)||DEFAULTS[id].cols,lim.min,lim.max);
-const rows=clamp(Number(size.rows)||DEFAULTS[id].rows,7,40);
+const rows=clamp(Number(size.rows)||DEFAULTS[id].rows,3,40);
 el.dataset.resizeId=id;
 el.style.setProperty('--resize-cols',cols);
 el.style.setProperty('--resize-rows',rows);
@@ -10115,7 +10116,7 @@ const cw=(grid.clientWidth-gx*(columns-1))/columns+gx,ch=12+gy,sizes=read();
 grip.setPointerCapture(e.pointerId);
 function move(ev){
 const cols=clamp(Math.round(sc+(ev.clientX-sx)/cw),lim.min,lim.max);
-const rows=clamp(Math.round(sr+(ev.clientY-sy)/ch),7,40);
+const rows=clamp(Math.round(sr+(ev.clientY-sy)/ch),3,40);
 el.style.setProperty('--resize-cols',cols);el.style.setProperty('--resize-rows',rows);sizes[id]={cols,rows};
 }
 function done(){grip.removeEventListener('pointermove',move);grip.removeEventListener('pointerup',done);grip.removeEventListener('pointercancel',done);save(sizes)}
