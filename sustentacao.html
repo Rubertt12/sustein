@@ -764,7 +764,7 @@ table{max-width:100%;border-collapse:separate}
                 <div class="table-container">
                     <table id="tabelaInventarioImportado">
                         <thead><tr>
-                            <th>Usuário</th><th>Placa Voke</th><th>Serial Voke</th><th>Positivo</th><th>Setor</th><th>Origem</th>
+                            <th>Usuário</th><th>Placa Voke</th><th>Serial Voke</th><th>Positivo</th><th>Setor</th><th>Status</th><th>Origem</th><th>Ações</th>
                         </tr></thead>
                         <tbody></tbody>
                     </table>
@@ -1762,6 +1762,15 @@ table{max-width:100%;border-collapse:separate}
                 <label for="editDataHora">Data e hora</label>
                 <input type="datetime-local" id="editDataHora">
             </div>
+            <div class="input-group">
+                <label for="editStatus">Status do equipamento</label>
+                <select id="editStatus" class="input-group-select">
+                    <option value="IMPORTADO">Importado</option>
+                    <option value="PENDENTE">Pendente</option>
+                    <option value="TROCA EFETUADA">Troca efetuada</option>
+                    <option value="ENTREGUE">Entregue</option>
+                </select>
+            </div>
         </div>
 
         <div class="modal-buttons" style="margin-top:15px;">
@@ -2686,9 +2695,23 @@ table{max-width:100%;border-collapse:separate}
         // Aplica as configurações do dashboard
         // --- NEW: Progresso de Entrega (Projeto) ---
         const totalMachinesInBase = await db.ativos.count();
+        const baseAtivosParaProgresso = await db.ativos.toArray();
+        const importedForProgress = await db.ativosImportados.toArray();
+        const baseIdentifiers = new Set(baseAtivosParaProgresso.flatMap(item => [
+            item.placaVoke, item.serialVoke, item.maquinaPositivo, item.serial, item.sn, item.patrimonio
+        ].map(normalizarIdentificadorImportacao)).filter(Boolean));
+        const importedAdditionalCount = importedForProgress.filter(item => {
+            const keys = Object.keys(item || {});
+            const identifiers = [
+                item[localizarColunaImportacao(keys,['PLACA VOKE','PLACA']) || vokeKeys.placa],
+                item[localizarColunaImportacao(keys,['SERIAL VOKE','SERIAL']) || vokeKeys.serial],
+                item[localizarColunaImportacao(keys,['POSITIVO','NOME POSITIVO','PLACA POSITIVO']) || 'Positivo']
+            ].map(normalizarIdentificadorImportacao).filter(Boolean);
+            return !identifiers.length || !identifiers.some(id => baseIdentifiers.has(id));
+        }).length;
         const deliveredMachines = registrosComputadoresDashboard.length;
         const configuredTarget = Number(dashboardSettings.deliveryProjectTarget) || 0;
-        const projectTarget = configuredTarget > 0 ? configuredTarget : totalMachinesInBase;
+        const projectTarget = configuredTarget > 0 ? configuredTarget : totalMachinesInBase + importedAdditionalCount;
         const remainingMachines = Math.max(projectTarget - deliveredMachines, 0);
 
         document.getElementById('kpi-delivered-project').innerText = deliveredMachines;
@@ -3028,11 +3051,12 @@ table{max-width:100%;border-collapse:separate}
             const serial = String(item[localizarColunaImportacao(chaves, ['SERIAL VOKE','SERIAL']) || vokeKeys.serial] || '').trim();
             const positivo = String(item[localizarColunaImportacao(chaves, ['POSITIVO','NOME POSITIVO','PLACA POSITIVO']) || 'Positivo'] || '').trim();
             const setor = String(item[localizarColunaImportacao(chaves, ['SETOR','DEPARTAMENTO']) || 'Setor'] || '').trim();
+            const status = String(item.status || item.Status || 'IMPORTADO').trim() || 'IMPORTADO';
             const identificadores = [placa, serial, positivo].map(normalizarIdentificadorImportacao).filter(Boolean);
             // Evita repetir o mesmo equipamento, mas não descarta outro ativo do mesmo usuário.
             if (identificadores.some(id => ids.has(id))) return;
             identificadores.forEach(id => ids.add(id));
-            registros.push({id:item.id, usuario, placaVoke:placa, serialVoke:serial, maquinaPositivo:positivo, setor, dataHora:'', status:'IMPORTADO', __importado:true, __trocaIndex:-1});
+            registros.push({id:item.id, usuario, placaVoke:placa, serialVoke:serial, maquinaPositivo:positivo, setor, dataHora:'', status, __importado:true, __trocaIndex:-1});
         });
         // Importados e importados já editados aparecem antes das trocas comuns.
         registros.sort((a, b) => Number(!!(b.__importado || b.importadoNovo)) - Number(!!(a.__importado || a.importadoNovo)));
@@ -3061,8 +3085,12 @@ table{max-width:100%;border-collapse:separate}
                 const setorKey = localizarColunaImportacao(Object.keys(item || {}), ["SETOR","DEPARTAMENTO"]) || "Setor";
                 const positivo = item[positivoKey] || "";
                 const setor = item[setorKey] || "";
+                const status = String(item.status || item.Status || 'IMPORTADO');
                 return "<tr>" +
-                    [usuario,placa,serial,positivo,setor,"Importação manual"].map(valor => "<td>"+escaparHtmlImportacao(valor)+"</td>").join("") +
+                    [usuario,placa,serial,positivo,setor].map(valor => "<td>"+escaparHtmlImportacao(valor)+"</td>").join("") +
+                    "<td>" + getStatusBadge(status) + "</td>" +
+                    "<td>Importação manual</td>" +
+                    '<td><button class="btn-icon btn-editar" onclick="editarAtivoImportado(' + Number(item.id) + ')" title="Editar equipamento e status"><span class="material-symbols-rounded">edit</span></button></td>' +
                     "</tr>";
             }).join("");
             vazio.style.display = registros.length ? "none" : "flex";
@@ -5598,6 +5626,7 @@ table{max-width:100%;border-collapse:separate}
         document.getElementById("editSetor").value = item[localizarColunaImportacao(keys,['SETOR','DEPARTAMENTO']) || 'Setor'] || '';
         const chaveData = localizarColunaImportacao(keys,['DATA/HORA','DATA HORA','DATA','DATA DA TROCA']);
         document.getElementById("editDataHora").value = dataHoraParaInputEdicao(chaveData ? item[chaveData] : '');
+        document.getElementById("editStatus").value = String(item.status || item.Status || 'IMPORTADO').toUpperCase();
         document.getElementById("modalEdicao").style.display = "flex";
     }
 
@@ -5611,6 +5640,7 @@ table{max-width:100%;border-collapse:separate}
         document.getElementById("editMaquina").value = troca.maquinaPositivo;
         document.getElementById("editSetor").value = troca.setor;
         document.getElementById("editDataHora").value = dataHoraParaInputEdicao(troca.dataHora);
+        document.getElementById("editStatus").value = String(troca.status || 'TROCA EFETUADA').toUpperCase();
         document.getElementById("modalEdicao").style.display = "flex";
     }
 
@@ -5625,7 +5655,7 @@ table{max-width:100%;border-collapse:separate}
                 serialVoke: item[localizarColunaImportacao(keys,['SERIAL VOKE','SERIAL']) || 'Serial Voke'] || '',
                 maquinaPositivo: item[localizarColunaImportacao(keys,['POSITIVO','NOME POSITIVO','PLACA POSITIVO']) || 'Positivo'] || '',
                 setor: item[localizarColunaImportacao(keys,['SETOR','DEPARTAMENTO']) || 'Setor'] || '',
-                status: 'IMPORTADO',
+                status: String(item.status || item.Status || 'IMPORTADO'),
                 dataHora: ''
             };
             item[localizarColunaImportacao(keys,['USUARIO','NOME','COLABORADOR']) || 'Usuário'] = document.getElementById("editUsuario").value.toUpperCase();
@@ -5633,13 +5663,14 @@ table{max-width:100%;border-collapse:separate}
             item[localizarColunaImportacao(keys,['SERIAL VOKE','SERIAL']) || 'Serial Voke'] = document.getElementById("editSerial").value.toUpperCase();
             item[localizarColunaImportacao(keys,['POSITIVO','NOME POSITIVO','PLACA POSITIVO']) || 'Positivo'] = document.getElementById("editMaquina").value.toUpperCase();
             item[localizarColunaImportacao(keys,['SETOR','DEPARTAMENTO']) || 'Setor'] = document.getElementById("editSetor").value.toUpperCase();
+            item.status = document.getElementById("editStatus").value;
             const registroConvertido = {
                 usuario: item[localizarColunaImportacao(keys,['USUARIO','NOME','COLABORADOR']) || 'Usuário'],
                 placaVoke: item[localizarColunaImportacao(keys,['PLACA VOKE','PLACA']) || 'Placa Voke'],
                 serialVoke: item[localizarColunaImportacao(keys,['SERIAL VOKE','SERIAL']) || 'Serial Voke'],
                 maquinaPositivo: item[localizarColunaImportacao(keys,['POSITIVO','NOME POSITIVO','PLACA POSITIVO']) || 'Positivo'],
                 setor: item[localizarColunaImportacao(keys,['SETOR','DEPARTAMENTO']) || 'Setor'],
-                status: 'IMPORTADO',
+                status: document.getElementById("editStatus").value,
                 dataHora: dataHoraDoInputEdicao(),
                 importadoNovo: true
             };
@@ -5666,7 +5697,7 @@ table{max-width:100%;border-collapse:separate}
             serialVoke: document.getElementById("editSerial").value.toUpperCase(),
             maquinaPositivo: document.getElementById("editMaquina").value.toUpperCase(),
             setor: document.getElementById("editSetor").value.toUpperCase(),
-            status: "TROCA EFETUADA",
+            status: document.getElementById("editStatus").value,
             dataHora: dataHoraDoInputEdicao(),
             importadoNovo: !!registroOriginal.importadoNovo
         };
