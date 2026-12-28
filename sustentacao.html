@@ -3255,15 +3255,16 @@ table{max-width:100%;border-collapse:separate}
     }
 
     function ehEntregaSemTrocaRelatorio(item) {
-        if (!item || !item.__importado || item.retornadaEstoque || item.devolvidoEstoque) return false;
+        if (!item || item.retornadaEstoque || item.devolvidoEstoque) return false;
         const status = normalizarStatusMovimentacao(
             item.status ?? item.Status ?? item.situacao ?? item.statusTroca ?? item.resultado ?? ''
         );
-        // Qualquer registro marcado como ENTREGUE no relatório vai para o KPI separado.
+        // Status ENTREGUE no relatório sempre vai para o KPI separado,
+        // independentemente de o registro vir do inventário importado ou das trocas.
         if (status === 'ENTREGUE' || status === 'ENTREGUE AO USUARIO' || status === 'ENTREGA REALIZADA') return true;
 
-        // Mantém a regra dos equipamentos identificados somente pelo patrimônio Positivo.
-        if (ehEntregaDeMaquina(item) || status !== 'TROCA EFETUADA') return false;
+        // A regra de Positivo sem troca aplica-se somente aos registros importados.
+        if (!item.__importado || ehEntregaDeMaquina(item) || status !== 'TROCA EFETUADA') return false;
         const chaves = Object.keys(item || {});
         const placaKey = localizarColunaImportacao(chaves, ['PLACA VOKE','PLACA']);
         const serialKey = localizarColunaImportacao(chaves, ['SERIAL VOKE','SERIAL']);
