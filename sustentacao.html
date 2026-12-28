@@ -2859,40 +2859,41 @@ table{max-width:100%;border-collapse:separate}
         document.getElementById('kpi-total-trocas-monitores').innerText = trocasMonitores.length;
 
         // Aplica as configurações do dashboard
-        // --- NEW: Progresso de Entrega (Projeto) ---
-        const totalMachinesInBase = await db.ativos.count();
-        const importedForProgress = await db.ativosImportados.toArray();
+        // --- Progresso de Entrega (Projeto) ---
+        // O progresso considera somente máquinas da planilha-base que tenham
+        // uma troca efetivamente concluída registrada no Sustein.
+        const maquinasBaseProjeto = await db.ativos.toArray();
+        const registrosImportadosProjeto = await db.ativosImportados.toArray();
+        const idsComTrocaConcluida = new Set();
 
-        // Conta somente equipamentos com troca realmente concluída.
-        // As trocas registradas no fluxo normal já representam trocas efetuadas.
-        // No Inventário Importado, só entram os status TROCA EFETUADA e ENTREGUE.
-        // A identificação cruzada evita contar duas vezes o mesmo equipamento.
-        const identificadoresConcluidos = new Set();
-        let deliveredMachines = 0;
-        const extrairIdentificadoresComputador = item => {
-            const keys = Object.keys(item || {});
-            return [
-                item.placaVoke || item[localizarColunaImportacao(keys,['PLACA VOKE','PLACA']) || vokeKeys.placa],
-                item.serialVoke || item[localizarColunaImportacao(keys,['SERIAL VOKE','SERIAL']) || vokeKeys.serial],
-                item.maquinaPositivo || item.serialMaquina || item[localizarColunaImportacao(keys,['POSITIVO','NOME POSITIVO','PLACA POSITIVO']) || 'Positivo'],
+        const adicionarIdsConcluidos = item => {
+            const chaves = Object.keys(item || {});
+            const ids = [
+                item.placaVoke || item[localizarColunaImportacao(chaves, ['PLACA VOKE','PLACA']) || vokeKeys.placa],
+                item.serialVoke || item[localizarColunaImportacao(chaves, ['SERIAL VOKE','SERIAL']) || vokeKeys.serial],
+                item.maquinaPositivo || item.serialMaquina || item[localizarColunaImportacao(chaves, ['POSITIVO','NOME POSITIVO','PLACA POSITIVO','EQUIPAMENTO POSITIVO']) || 'Positivo'],
                 item.serial, item.sn, item.patrimonio
             ].map(normalizarIdentificadorImportacao).filter(Boolean);
-        };
-        const registrarConcluidoUmaVez = item => {
-            const identificadores = extrairIdentificadoresComputador(item);
-            if (identificadores.some(id => identificadoresConcluidos.has(id))) return;
-            deliveredMachines++;
-            identificadores.forEach(id => identificadoresConcluidos.add(id));
+            ids.forEach(id => idsComTrocaConcluida.add(id));
         };
 
+        // Registros do fluxo normal de troca são concluídos, exceto devoluções
+        // ao estoque e movimentações que sejam apenas entrega de estoque.
         trocasRealizadas
             .filter(item => !item.retornadaEstoque && !ehEntregaDeMaquina(item))
-            .forEach(registrarConcluidoUmaVez);
+            .forEach(adicionarIdsConcluidos);
 
-        importedForProgress
-            .filter(item => ['TROCA EFETUADA','ENTREGUE'].includes(String(item.status || item.Status || 'IMPORTADO').trim().normalize('NFD').replace(/[\\u0300-\\u036f]/g,'').toUpperCase()))
-            .forEach(registrarConcluidoUmaVez);
+        // No inventário importado, somente estes dois status contam como concluídos.
+        registrosImportadosProjeto
+            .filter(item => ['TROCA EFETUADA','ENTREGUE'].includes(normalizarStatusMovimentacao(item.status || item.Status || 'IMPORTADO')))
+            .forEach(adicionarIdsConcluidos);
 
+        const maquinasBaseConcluidas = maquinasBaseProjeto.filter(ativo => {
+            const ids = identificadoresDoAtivoImportacao(ativo);
+            return ids.length > 0 && ids.some(id => idsComTrocaConcluida.has(id));
+        });
+        const deliveredMachines = maquinasBaseConcluidas.length;
+        const totalMachinesInBase = maquinasBaseProjeto.length;
         const configuredTarget = Number(dashboardSettings.deliveryProjectTarget) || 0;
         const projectTarget = configuredTarget > 0 ? configuredTarget : totalMachinesInBase;
         const remainingMachines = Math.max(projectTarget - deliveredMachines, 0);
