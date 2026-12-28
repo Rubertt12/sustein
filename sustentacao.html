@@ -496,7 +496,7 @@ table{max-width:100%;border-collapse:separate}
                 <span id="dashboardCollapseText">Recolher Dashboard</span>
             </button>
         </div>
-        <div class="sustein-dashboard-resize-toolbar"><span><span class="material-symbols-rounded">open_with</span> Personalize os painéis: arraste o canto para redimensionar</span><button type="button" id="susteinResetDashboardSizes" class="ms-btn ms-btn-secondary"><span class="material-symbols-rounded">restart_alt</span> Restaurar tamanhos</button></div><div id="dashboardCollapsibleContent" class="dashboard-collapsible-content">
+        <div id="dashboardCollapsibleContent" class="dashboard-collapsible-content">
         <div class="kpi-container">
             <div class="kpi-card interactive" id="kpi-card-total-trades" data-kpi-id="kpi-card-total-trades" draggable="true" onclick="navigateToReport()" title="Arraste para reorganizar ou clique para ver o relatório completo">
                 <span class="kpi-title">Total de Trocas Registradas</span>
@@ -1497,6 +1497,17 @@ table{max-width:100%;border-collapse:separate}
                 <h3>Tamanho dos Cards do Dashboard</h3>
             </div>
             <div class="settings-section-content">
+                <div class="settings-group-item">
+                    <div>
+                        <div class="settings-item-title">Tamanhos personalizados dos painéis</div>
+                        <p class="text-secondary" style="font-size:14px;">Os tamanhos ajustados diretamente no dashboard são salvos automaticamente neste navegador. Se quiser desfazer os ajustes, restaure aqui os tamanhos originais.</p>
+                    </div>
+                    <div class="config-actions">
+                        <button type="button" id="susteinResetDashboardSizes" class="ms-btn ms-btn-secondary">
+                            <span class="material-symbols-rounded">restart_alt</span> Restaurar tamanhos padrão
+                        </button>
+                    </div>
+                </div>
                 <div class="settings-group-item">
                     <div>
                         <div class="settings-item-title">Largura Mínima dos Cards</div>
@@ -9405,7 +9416,7 @@ function done(){grip.removeEventListener('pointermove',move);grip.removeEventLis
 grip.addEventListener('pointermove',move);grip.addEventListener('pointerup',done);grip.addEventListener('pointercancel',done);
 }
 function reset(){try{localStorage.removeItem(KEY)}catch(_){}Object.keys(DEFAULTS).forEach(id=>{const el=document.getElementById(id);if(el){el.style.setProperty('--resize-cols',DEFAULTS[id].cols);el.style.setProperty('--resize-rows',DEFAULTS[id].rows)}})}
-function init(){addHandles();const btn=document.getElementById('susteinResetDashboardSizes');if(btn&&!btn.dataset.bound){btn.dataset.bound='1';btn.addEventListener('click',reset)}const panel=document.getElementById('panel-dashboard');if(panel&&!panel.dataset.resizeObserver){panel.dataset.resizeObserver='1';new MutationObserver(addHandles).observe(panel,{childList:true,subtree:true})}}
+function init(){addHandles();document.querySelectorAll('#susteinResetDashboardSizes').forEach(btn=>{if(!btn.dataset.bound){btn.dataset.bound='1';btn.addEventListener('click',reset)}})const panel=document.getElementById('panel-dashboard');if(panel&&!panel.dataset.resizeObserver){panel.dataset.resizeObserver='1';new MutationObserver(addHandles).observe(panel,{childList:true,subtree:true})}}
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',init,{once:true});else init();
 })();
 </script>
