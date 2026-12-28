@@ -2885,11 +2885,14 @@ table{max-width:100%;border-collapse:separate}
              .forEach(id => identificadoresConcluidos.add(id));
         };
 
+        const statusTrocaConcluida = item => String(item?.status || item?.Status || item?.situacao || item?.statusTroca || '')
+            .normalize('NFD').replace(/[\\u0300-\\u036f]/g, '').trim().toUpperCase() === 'TROCA EFETUADA';
+
         trocasRealizadas
-            .filter(item => !item.retornadaEstoque)
+            .filter(item => !item.retornadaEstoque && statusTrocaConcluida(item))
             .forEach(adicionarIdentificadoresConcluidos);
         registrosImportadosProjeto
-            .filter(item => !item.retornadaEstoque && !item.devolvidoEstoque)
+            .filter(item => !item.retornadaEstoque && !item.devolvidoEstoque && statusTrocaConcluida(item))
             .forEach(adicionarIdentificadoresConcluidos);
 
         const deliveredMachines = baseProjetoMaquinas.filter(ativo => {
