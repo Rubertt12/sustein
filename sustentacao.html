@@ -764,6 +764,11 @@ table{max-width:100%;border-collapse:separate}
                 <div id="emptyRelatorioEntregas" class="empty-state-box" style="display:none;padding:40px;"><p>Nenhuma entrega de máquina encontrada.</p></div>
             </div>
             <div id="relatorioContainerInventario" class="report-body" style="display:none;">
+                <div style="display:flex;justify-content:flex-end;gap:8px;flex-wrap:wrap;margin:0 0 12px;">
+                    <button id="btn-marcar-todos-inventario-troca" onclick="marcarTodosInventariadosComoTroca()" class="ms-btn ms-btn-sm">
+                        <span class="material-symbols-rounded">done_all</span> Marcar todos como troca efetuada
+                    </button>
+                </div>
                 <div class="table-container">
                     <table id="tabelaInventarioImportado">
                         <thead><tr>
@@ -3104,6 +3109,46 @@ table{max-width:100%;border-collapse:separate}
             console.error("Erro ao atualizar relatório do inventário importado:", erro);
             tbody.innerHTML = "";
             vazio.style.display = "flex";
+        }
+    }
+
+    async function marcarTodosInventariadosComoTroca() {
+        try {
+            const registros = await db.ativosImportados.toArray();
+            const pendentes = registros.filter(item => String(item.status || item.Status || 'IMPORTADO').trim().toUpperCase() !== 'TROCA EFETUADA');
+            if (!pendentes.length) {
+                showToast('Todos os equipamentos importados já estão como TROCA EFETUADA.', 'info');
+                return;
+            }
+            showConfirmModal(
+                'Confirmar alteração em lote',
+                'Serão atualizados <b>' + pendentes.length + '</b> equipamento(s) do Inventário Importado para <b>TROCA EFETUADA</b>. Nenhum registro será excluído ou criado no relatório de trocas. Deseja continuar?',
+                async () => {
+                    const botao = document.getElementById('btn-marcar-todos-inventario-troca');
+                    if (botao) botao.disabled = true;
+                    try {
+                        await db.transaction('rw', db.ativosImportados, async () => {
+                            for (const item of pendentes) {
+                                item.status = 'TROCA EFETUADA';
+                                await db.ativosImportados.put(item);
+                            }
+                        });
+                        await carregarInventarioImportadoRelatorio();
+                        if (typeof atualizarDashboard === 'function') await atualizarDashboard();
+                        showToast(pendentes.length + ' equipamento(s) atualizado(s) para TROCA EFETUADA.', 'success');
+                    } catch (erro) {
+                        console.error('Erro ao atualizar status em lote:', erro);
+                        showToast('Não foi possível atualizar todos os registros.', 'error');
+                    } finally {
+                        if (botao) botao.disabled = false;
+                    }
+                },
+                'Confirmar alteração',
+                'ms-btn-primary'
+            );
+        } catch (erro) {
+            console.error('Erro ao preparar atualização em lote:', erro);
+            showToast('Não foi possível carregar os equipamentos importados.', 'error');
         }
     }
 
