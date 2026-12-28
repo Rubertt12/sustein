@@ -1582,7 +1582,7 @@ table{max-width:100%;border-collapse:separate}
                         <p class="text-secondary" style="font-size: 14px;">Defina o número total de máquinas que fazem parte do seu projeto de entrega. O dashboard mostrará o progresso.</p>
                     </div>
                     <div class="config-actions">
-                        <input type="number" id="deliveryProjectTargetInput" min="230" max="230" value="230" onchange="updateDeliveryProjectTarget(this.value)" class="input-sm">
+                        <input type="number" id="deliveryProjectTargetInput" min="0" value="0" readonly onchange="updateDeliveryProjectTarget(this.value)" class="input-sm">
                         <span class="text-secondary" style="font-size: 0.9rem;">máquinas</span>
                     </div>
                 </div>
@@ -2049,7 +2049,7 @@ table{max-width:100%;border-collapse:separate}
 
         dashboardCardMinWidth: 280,
         dashboardChartHeight: 220,
-        deliveryProjectTarget: 230,
+        deliveryProjectTarget: 0,
         monitorDeliveryProjectTarget: 0
     };
 
@@ -2867,55 +2867,43 @@ table{max-width:100%;border-collapse:separate}
 
         // Aplica as configurações do dashboard
         // --- Progresso de Entrega (Projeto) ---
-        // Meta contratual fixa: 230 máquinas. Importações contam no progresso
-        // sem alterar o status original; trocas e importações são deduplicadas.
-        const META_PROJETO_MAQUINAS = 230;
+        // A planilha-base define o universo real do projeto. Só contam como
+        // concluídas as máquinas da base encontradas nas trocas ou no inventário importado.
+        const baseProjetoMaquinas = await db.ativos.toArray();
         const registrosImportadosProjeto = await db.ativosImportados.toArray();
-        const idsContabilizados = new Set();
-        const semIdentificadorContabilizados = new Set();
-        let maquinasContabilizadas = 0;
+        const identificadoresConcluidos = new Set();
 
-        const contabilizarUmaMaquina = (item, origem) => {
+        const adicionarIdentificadoresConcluidos = item => {
             if (!item || item.retornadaEstoque || item.devolvidoEstoque) return;
             const chaves = Object.keys(item);
-            const ids = [
+            [
                 item.placaVoke || item[localizarColunaImportacao(chaves, ['PLACA VOKE','PLACA']) || vokeKeys.placa],
                 item.serialVoke || item[localizarColunaImportacao(chaves, ['SERIAL VOKE','SERIAL']) || vokeKeys.serial],
                 item.maquinaPositivo || item.serialMaquina || item[localizarColunaImportacao(chaves, ['POSITIVO','NOME POSITIVO','PLACA POSITIVO','EQUIPAMENTO POSITIVO']) || 'Positivo'],
                 item.serial, item.sn, item.patrimonio
-            ].map(normalizarIdentificadorImportacao).filter(Boolean);
-
-            if (ids.length) {
-                if (ids.some(id => idsContabilizados.has(id))) return;
-                ids.forEach(id => idsContabilizados.add(id));
-            } else {
-                const chaveSemId = origem + ':' + String(item.id ?? item.__trocaIndex ?? maquinasContabilizadas);
-                if (semIdentificadorContabilizados.has(chaveSemId)) return;
-                semIdentificadorContabilizados.add(chaveSemId);
-            }
-            maquinasContabilizadas++;
+            ].map(normalizarIdentificadorImportacao).filter(Boolean)
+             .forEach(id => identificadoresConcluidos.add(id));
         };
 
-        // Trocas concluídas e entregas de máquinas contam no progresso.
-        // Somente devoluções ao estoque são excluídas; identificadores deduplicam
-        // quando a mesma máquina aparece nos dois fluxos.
         trocasRealizadas
             .filter(item => !item.retornadaEstoque)
-            .forEach((item, index) => contabilizarUmaMaquina({...item, __trocaIndex:index}, 'movimentacao'));
-
-        // Todo equipamento cadastrado no Inventário Importado conta no progresso,
-        // inclusive com status IMPORTADO. O status não é alterado por esta KPI.
+            .forEach(adicionarIdentificadoresConcluidos);
         registrosImportadosProjeto
             .filter(item => !item.retornadaEstoque && !item.devolvidoEstoque)
-            .forEach(item => contabilizarUmaMaquina(item, 'importado'));
+            .forEach(adicionarIdentificadoresConcluidos);
 
-        const projectTarget = META_PROJETO_MAQUINAS;
-        const deliveredMachines = Math.min(maquinasContabilizadas, projectTarget);
+        const deliveredMachines = baseProjetoMaquinas.filter(ativo => {
+            const idsBase = identificadoresDoAtivoImportacao(ativo);
+            return idsBase.some(id => identificadoresConcluidos.has(id));
+        }).length;
+        const projectTarget = baseProjetoMaquinas.length;
         const remainingMachines = Math.max(projectTarget - deliveredMachines, 0);
 
         document.getElementById('kpi-delivered-project').innerText = deliveredMachines;
         document.getElementById('kpi-total-project').innerText = projectTarget;
         document.getElementById('kpi-remaining-project').innerText = `${remainingMachines} pendentes`;
+        dashboardSettings.deliveryProjectTarget = projectTarget;
+        applyDeliveryProjectTarget(projectTarget);
 
         // --- Progresso de Entrega (Projeto) — Monitores ---
         ensureMonitorProjectProgressUI();
@@ -3762,14 +3750,8 @@ table{max-width:100%;border-collapse:separate}
      * @param {string} target O valor da meta do input.
      */
     function updateDeliveryProjectTarget(target) {
-        const newTarget = 230;
-        dashboardSettings.deliveryProjectTarget = newTarget;
-        localStorage.setItem('dashboardSettings', JSON.stringify(dashboardSettings));
-        const input = document.getElementById('deliveryProjectTargetInput');
-        if (input) input.value = newTarget;
-        applyDeliveryProjectTarget(newTarget);
         atualizarDashboard();
-        showToast('Meta do projeto mantida em 230 máquinas.', 'info');
+        showToast('A quantidade total é definida automaticamente pela planilha-base.', 'info');
     }
 
     /**
