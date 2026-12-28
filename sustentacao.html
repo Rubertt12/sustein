@@ -898,6 +898,11 @@ table{max-width:100%;border-collapse:separate}
 
         <div class="card">
             <div class="card-title"><span class="material-symbols-rounded">devices</span> Máquinas em uso e Estoque TI</div>
+            <div id="devolucaoEstoqueIoToolbar" class="action-container" style="display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin:0 0 14px;">
+                <button type="button" id="btnExportarDevolucaoEstoqueGeral" class="ms-btn ms-btn-secondary" onclick="abrirOpcoesExportacaoDevolucaoEstoque()"><span class="material-symbols-rounded">download</span> Exportar Devolução / Estoque TI</button>
+                <button type="button" id="btnImportarDevolucaoEstoqueGeral" class="ms-btn btn-success" onclick="abrirOpcoesImportacaoDevolucaoEstoque()"><span class="material-symbols-rounded">upload</span> Importar Devolução / Estoque TI</button>
+                <input type="file" id="arquivoImportacaoDevolucaoEstoqueGeral" accept=".txt,.json,.xlsx,.xls" hidden onchange="importarArquivoDevolucaoEstoqueGeral(event)">
+            </div>
             <div class="report-tabs" style="margin-bottom:14px;">
                 <button id="tab-positivo-uso" class="report-tab-btn active" onclick="alternarListaMaquinasPositivo('uso')">Máquinas em uso</button>
                 <button id="tab-positivo-estoque" class="report-tab-btn" onclick="alternarListaMaquinasPositivo('estoque')">Estoque TI</button>
@@ -8485,6 +8490,55 @@ function sincronizarMaquinasPositivoDoHistorico() {
     if (adicionadas || atualizadas || Object.keys(obterCentrosCustoPorSetor()).length) salvarControleMaquinasPositivo();
     return adicionadas;
 }
+
+/* Exportação/importação completa e exclusiva do módulo Devolução / Estoque TI. */
+function coletarDadosDevolucaoEstoqueGeral(){
+ const entregas=(Array.isArray(trocasRealizadas)?trocasRealizadas:[]).filter(r=>String(r.tipoRegistro||'').toUpperCase()==='ENTREGA_ESTOQUE'||/ENTREGA DE MÁQUINA/i.test(String(r.status||'')));
+ let auditoria=[];try{auditoria=JSON.parse(localStorage.getItem(SUSTEIN_AUDITORIA_KEY)||'[]');if(!Array.isArray(auditoria))auditoria=[];}catch(e){auditoria=[];}
+ auditoria=auditoria.filter(r=>/ESTOQUE TI|DEVOLUÇÃO|DEVOLUCAO|ENTREGA/i.test([r.entidade,r.tipo,r.observacao,r.origem].join(' ')));
+ const movimentacoes=[];(Array.isArray(controleMaquinasPositivo)?controleMaquinasPositivo:[]).forEach(m=>(Array.isArray(m.historico)?m.historico:[]).forEach(h=>movimentacoes.push({idMaquina:m.id||'',modelo:m.modelo||m.maquinaPositivo||'',sn:m.serialMaquina||'',etiqueta:m.placaVoke||m.serialVoke||'',statusAtual:m.status||'',...h})));
+ return {formato:'SUSTEIN_DEVOLUCAO_ESTOQUE_TI',versao:1,exportadoEm:new Date().toISOString(),maquinas:Array.isArray(controleMaquinasPositivo)?controleMaquinasPositivo:[],entregas,movimentacoes,auditoria};
+}
+function baixarArquivoDevolucaoEstoque(nome,conteudo,tipo){
+ const blob=new Blob([conteudo],{type:tipo}),url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download=nome;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1500);
+}
+function abrirModalIoDevolucaoEstoque(titulo,opcoes){
+ document.getElementById('modalIoDevolucaoEstoque')?.remove();const modal=document.createElement('div');modal.id='modalIoDevolucaoEstoque';modal.className='machine-dialog-backdrop';
+ modal.innerHTML='<section class="machine-dialog" role="dialog" aria-modal="true" aria-labelledby="tituloIoDevolucaoEstoque"><header class="machine-dialog-top"><div class="machine-dialog-icon edit"><span class="material-symbols-rounded">swap_horiz</span></div><div class="machine-dialog-heading"><span class="machine-dialog-eyebrow">DEVOLUÇÃO / ESTOQUE TI</span><h3 id="tituloIoDevolucaoEstoque">'+titulo+'</h3><p>Escolha o formato do arquivo.</p></div><button type="button" class="machine-dialog-close" data-close aria-label="Fechar"><span class="material-symbols-rounded">close</span></button></header><div class="machine-dialog-actions" style="justify-content:stretch">'+opcoes+'</div></section>';
+ document.body.appendChild(modal);const fechar=()=>modal.remove();modal.querySelector('[data-close]').addEventListener('click',fechar);modal.addEventListener('click',e=>{if(e.target===modal)fechar();});return{modal,fechar};
+}
+function abrirOpcoesExportacaoDevolucaoEstoque(){
+ const {modal,fechar}=abrirModalIoDevolucaoEstoque('Exportar dados','<button type="button" class="machine-btn machine-btn-primary" data-format="txt"><span class="material-symbols-rounded">description</span> TXT</button><button type="button" class="machine-btn machine-btn-primary" data-format="xlsx"><span class="material-symbols-rounded">table_view</span> Excel (.xlsx)</button>');
+ modal.querySelector('[data-format="txt"]').addEventListener('click',()=>{baixarArquivoDevolucaoEstoque('sustein-devolucao-estoque-ti.txt',JSON.stringify(coletarDadosDevolucaoEstoqueGeral(),null,2),'text/plain;charset=utf-8');fechar();showToast('Exportação TXT concluída.','success');});
+ modal.querySelector('[data-format="xlsx"]').addEventListener('click',()=>{if(typeof XLSX==='undefined')return showToast('Biblioteca Excel indisponível. Verifique sua conexão e tente novamente.','error');const d=coletarDadosDevolucaoEstoqueGeral(),wb=XLSX.utils.book_new();XLSX.utils.book_append_sheet(wb,XLSX.utils.aoa_to_sheet([['Campo','Valor'],['Formato',d.formato],['Versão',d.versao],['Exportado em',d.exportadoEm]]),'Informações');[['Máquinas',d.maquinas],['Entregas',d.entregas],['Movimentações',d.movimentacoes],['Auditoria',d.auditoria]].forEach(([nome,lista])=>XLSX.utils.book_append_sheet(wb,XLSX.utils.aoa_to_sheet([['Dados JSON'],...lista.map(item=>[JSON.stringify(item)])]),nome));XLSX.writeFile(wb,'sustein-devolucao-estoque-ti.xlsx');fechar();showToast('Exportação Excel concluída.','success');});
+}
+function abrirOpcoesImportacaoDevolucaoEstoque(){
+ const {modal,fechar}=abrirModalIoDevolucaoEstoque('Importar dados','<button type="button" class="machine-btn machine-btn-primary" data-format="txt"><span class="material-symbols-rounded">description</span> TXT</button><button type="button" class="machine-btn machine-btn-primary" data-format="xlsx"><span class="material-symbols-rounded">table_view</span> Excel (.xlsx)</button>');
+ modal.querySelector('[data-format="txt"]').addEventListener('click',()=>{fechar();const el=document.getElementById('arquivoImportacaoDevolucaoEstoqueGeral');el.accept='.txt,.json';el.value='';el.click();});
+ modal.querySelector('[data-format="xlsx"]').addEventListener('click',()=>{fechar();const el=document.getElementById('arquivoImportacaoDevolucaoEstoqueGeral');el.accept='.xlsx,.xls';el.value='';el.click();});
+}
+async function importarArquivoDevolucaoEstoqueGeral(event){
+ const arquivo=event.target.files?.[0];if(!arquivo)return;
+ try{
+  let dados;
+  if(/\.(xlsx|xls)$/i.test(arquivo.name)){if(typeof XLSX==='undefined')throw new Error('Biblioteca Excel indisponível. Verifique sua conexão.');const wb=XLSX.read(await arquivo.arrayBuffer(),{type:'array'});const lerAba=nome=>{const ws=wb.Sheets[nome];if(!ws)return[];return XLSX.utils.sheet_to_json(ws,{header:1,defval:''}).slice(1).map(row=>row[0]).filter(Boolean).map(v=>typeof v==='string'?JSON.parse(v):v);};dados={formato:'SUSTEIN_DEVOLUCAO_ESTOQUE_TI',maquinas:lerAba('Máquinas'),entregas:lerAba('Entregas'),auditoria:lerAba('Auditoria')};}
+  else dados=JSON.parse((await arquivo.text()).replace(/^\uFEFF/,''));
+  if(!dados||!Array.isArray(dados.maquinas))throw new Error('Arquivo inválido: não encontrei a lista de máquinas do módulo.');
+  if(!confirm('A importação substituirá os dados atuais de Máquinas em uso / Estoque TI e os registros de entrega deste módulo. Deseja continuar?'))return;
+  const maquinas=dados.maquinas;if(maquinas.some(m=>!m||typeof m!=='object'||!m.status))throw new Error('O arquivo contém máquinas com estrutura inválida.');
+  controleMaquinasPositivo=maquinas;salvarControleMaquinasPositivo();
+  const entregas=Array.isArray(dados.entregas)?dados.entregas:[];
+  trocasRealizadas=(Array.isArray(trocasRealizadas)?trocasRealizadas:[]).filter(r=>String(r.tipoRegistro||'').toUpperCase()!=='ENTREGA_ESTOQUE'&&!/ENTREGA DE MÁQUINA/i.test(String(r.status||'')));trocasRealizadas.push(...entregas);salvarTudo();
+  const auditAtual=(()=>{try{const a=JSON.parse(localStorage.getItem(SUSTEIN_AUDITORIA_KEY)||'[]');return Array.isArray(a)?a:[];}catch(e){return[];}})();
+  const auditPreservada=auditAtual.filter(r=>!/ESTOQUE TI|DEVOLUÇÃO|DEVOLUCAO|ENTREGA/i.test([r.entidade,r.tipo,r.observacao,r.origem].join(' ')));
+  localStorage.setItem(SUSTEIN_AUDITORIA_KEY,JSON.stringify([...auditPreservada,...(Array.isArray(dados.auditoria)?dados.auditoria:[])].slice(-5000)));
+  atualizarControleMaquinasPositivo();atualizarVisualizacaoRelatorio();await atualizarDashboard();atualizarSeletorSetores();showToast('Importação concluída: '+maquinas.length+' máquina(s) e '+entregas.length+' entrega(s).','success');
+ }catch(error){console.error('Erro ao importar Devolução / Estoque TI:',error);showToast('Falha na importação: '+error.message,'error');}finally{event.target.value='';}
+}
+window.abrirOpcoesExportacaoDevolucaoEstoque=abrirOpcoesExportacaoDevolucaoEstoque;
+window.abrirOpcoesImportacaoDevolucaoEstoque=abrirOpcoesImportacaoDevolucaoEstoque;
+window.importarArquivoDevolucaoEstoqueGeral=importarArquivoDevolucaoEstoqueGeral;
+
 const SUSTEIN_AUDITORIA_KEY='susteinAuditoriaGeral_v1';
 function registrarAuditoriaGeral(acao,entidade,identificador,detalhes,antes,depois){
  try{
