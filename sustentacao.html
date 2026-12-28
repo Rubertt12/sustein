@@ -9420,6 +9420,36 @@ function init(){addHandles();document.querySelectorAll('#susteinResetDashboardSi
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',init,{once:true});else init();
 })();
 </script>
+
+<style id="sustein-dashboard-feed-scroll-v1">
+/* Scroll interno dos painéis de atividade e agendamentos do dashboard */
+#dashboardCollapsibleContent #card-recent-activity-feed,
+#dashboardCollapsibleContent #card-appointments-feed{
+  display:flex!important;
+  flex-direction:column!important;
+  min-height:0!important;
+  overflow:hidden!important;
+}
+#dashboardCollapsibleContent #recent-activity-feed,
+#dashboardCollapsibleContent #appointments-feed{
+  flex:1 1 auto!important;
+  min-height:0!important;
+  max-height: min(360px, calc(100% - 42px))!important;
+  overflow-y:auto!important;
+  overflow-x:hidden!important;
+  overscroll-behavior:contain;
+  scrollbar-gutter:stable;
+  padding-right:8px;
+  margin-bottom:0;
+}
+#dashboardCollapsibleContent #recent-activity-feed::-webkit-scrollbar,
+#dashboardCollapsibleContent #appointments-feed::-webkit-scrollbar{width:7px}
+#dashboardCollapsibleContent #recent-activity-feed::-webkit-scrollbar-thumb,
+#dashboardCollapsibleContent #appointments-feed::-webkit-scrollbar-thumb{background:rgba(148,163,184,.48);border-radius:10px}
+#dashboardCollapsibleContent #recent-activity-feed,
+#dashboardCollapsibleContent #appointments-feed{scrollbar-width:thin;scrollbar-color:rgba(148,163,184,.55) transparent}
+</style>
+
 </body>
 </html>
 <style id="sustein-centered-inventory-tables">
