@@ -1040,6 +1040,9 @@ table{max-width:100%;border-collapse:separate}
                 <button onclick="showSettingsSection('settings-data-view')" class="ms-btn ms-btn-secondary">
                     <span class="material-symbols-rounded">database</span> Gerenciamento de Dados
                 </button>
+                <button onclick="showSettingsSection('settings-conferencia-trocas-view')" class="ms-btn ms-btn-secondary">
+                    <span class="material-symbols-rounded">compare_arrows</span> Conferência de Trocas
+                </button>
                 <button onclick="showSettingsSection('settings-manual-view')" class="ms-btn ms-btn-secondary">
                     <span class="material-symbols-rounded">help_center</span> Manual do Sistema
                 </button>
@@ -1703,6 +1706,51 @@ table{max-width:100%;border-collapse:separate}
         </div>
 
     <!-- Manual do Sistema Sub-View -->
+    <div id="settings-conferencia-trocas-view" class="settings-sub-view">
+        <div class="settings-header">
+            <button onclick="showSettingsMainMenu()" class="ms-btn ms-btn-sm ms-btn-secondary" style="margin-right:10px;">
+                <span class="material-symbols-rounded">arrow_back</span> Voltar
+            </button>
+            <span class="material-symbols-rounded">compare_arrows</span>
+            <h3>Conferência de Trocas</h3>
+        </div>
+        <div class="settings-section-content">
+            <p class="text-secondary">Envie a relação completa de máquinas do projeto e o arquivo com as trocas realizadas. O Sustein cruza placa, serial, SN e patrimônio sem alterar seus dados cadastrados.</p>
+            <div class="settings-group-item">
+                <div style="flex:1;min-width:220px;">
+                    <div class="settings-item-title">1. Máquinas do projeto (base)</div>
+                    <p class="text-secondary" style="font-size:13px;">Arquivo com todas as máquinas que precisam ser trocadas.</p>
+                    <input type="file" id="conferenciaArquivoBase" accept=".xlsx,.xls,.csv" onchange="atualizarNomeArquivoConferencia('base',this)">
+                    <div id="conferenciaNomeBase" class="text-secondary" style="font-size:12px;margin-top:6px;">Nenhum arquivo selecionado.</div>
+                </div>
+            </div>
+            <div class="settings-group-item">
+                <div style="flex:1;min-width:220px;">
+                    <div class="settings-item-title">2. Trocas realizadas</div>
+                    <p class="text-secondary" style="font-size:13px;">Arquivo com os equipamentos que já foram substituídos.</p>
+                    <input type="file" id="conferenciaArquivoTrocas" accept=".xlsx,.xls,.csv" onchange="atualizarNomeArquivoConferencia('trocas',this)">
+                    <div id="conferenciaNomeTrocas" class="text-secondary" style="font-size:12px;margin-top:6px;">Nenhum arquivo selecionado.</div>
+                </div>
+            </div>
+            <div style="display:flex;gap:10px;flex-wrap:wrap;margin:16px 0;">
+                <button onclick="executarConferenciaTrocas()" class="ms-btn">
+                    <span class="material-symbols-rounded">compare_arrows</span> Comparar arquivos
+                </button>
+                <button id="btnExportarConferenciaTrocas" onclick="exportarConferenciaTrocas()" class="ms-btn ms-btn-secondary" style="display:none;">
+                    <span class="material-symbols-rounded">download</span> Exportar resultado
+                </button>
+            </div>
+            <div id="conferenciaResumo" style="display:none;" class="settings-group-item">
+                <div style="display:flex;gap:22px;flex-wrap:wrap;width:100%;">
+                    <div><div class="text-secondary">Já trocadas</div><strong id="conferenciaQtdTrocadas">0</strong></div>
+                    <div><div class="text-secondary">Pendentes</div><strong id="conferenciaQtdPendentes">0</strong></div>
+                    <div><div class="text-secondary">Não identificadas</div><strong id="conferenciaQtdSemMatch">0</strong></div>
+                </div>
+            </div>
+            <div id="conferenciaResultado" style="overflow:auto;"></div>
+        </div>
+    </div>
+
     <div id="settings-manual-view" class="settings-sub-view">
         <div class="settings-header">
             <button onclick="showSettingsMainMenu()" class="ms-btn ms-btn-sm ms-btn-secondary" style="margin-right: 10px;">
@@ -4013,6 +4061,130 @@ table{max-width:100%;border-collapse:separate}
             view.classList.remove('settings-view-active');
             view.style.display = 'none';
         });
+    }
+
+    let resultadoConferenciaTrocas = [];
+
+    function atualizarNomeArquivoConferencia(tipo, input) {
+        const alvo = document.getElementById(tipo === 'base' ? 'conferenciaNomeBase' : 'conferenciaNomeTrocas');
+        if (alvo) alvo.textContent = input.files?.[0]?.name || 'Nenhum arquivo selecionado.';
+    }
+
+    function normalizarChaveConferencia(valor) {
+        return String(valor ?? '').normalize('NFD').replace(/[\\u0300-\\u036f]/g,'').toUpperCase().replace(/[^A-Z0-9]/g,'');
+    }
+
+    function idsDaLinhaConferencia(linha) {
+        const ids = [];
+        Object.entries(linha || {}).forEach(([coluna, valor]) => {
+            const chave = normalizarChaveConferencia(coluna);
+            if (!/(PLACA|SERIAL|SERIE|SN|PATRIMONIO|ETIQUETA|ASSETTAG)/.test(chave)) return;
+            const id = normalizarIdentificadorImportacao(valor);
+            if (id && id.length >= 3 && !['SN','SEMNUMERO','NAOIDENTIFICADO'].includes(id)) ids.push(id);
+        });
+        return [...new Set(ids)];
+    }
+
+    function valorColunaConferencia(linha, termos) {
+        const entrada = Object.entries(linha || {});
+        const achado = entrada.find(([coluna]) => termos.some(t => normalizarChaveConferencia(coluna).includes(t)));
+        return achado ? String(achado[1] ?? '').trim() : '';
+    }
+
+    async function lerArquivoConferencia(file) {
+        const buffer = await file.arrayBuffer();
+        const workbook = XLSX.read(buffer, {type:'array'});
+        const sheet = workbook.Sheets[workbook.SheetNames[0]];
+        return XLSX.utils.sheet_to_json(sheet, {defval:'', raw:false});
+    }
+
+    async function executarConferenciaTrocas() {
+        const arquivoBase = document.getElementById('conferenciaArquivoBase')?.files?.[0];
+        const arquivoTrocas = document.getElementById('conferenciaArquivoTrocas')?.files?.[0];
+        if (!arquivoBase || !arquivoTrocas) {
+            showToast('Selecione os dois arquivos antes de comparar.', 'warning');
+            return;
+        }
+        try {
+            const [base, trocas] = await Promise.all([lerArquivoConferencia(arquivoBase), lerArquivoConferencia(arquivoTrocas)]);
+            if (!base.length || !trocas.length) {
+                showToast('Um dos arquivos não contém linhas de dados na primeira aba.', 'error');
+                return;
+            }
+            const mapaTrocas = new Map();
+            trocas.forEach(linha => idsDaLinhaConferencia(linha).forEach(id => {
+                if (!mapaTrocas.has(id)) mapaTrocas.set(id, linha);
+            }));
+            resultadoConferenciaTrocas = base.map(linha => {
+                const ids = idsDaLinhaConferencia(linha);
+                const correspondencia = ids.map(id => mapaTrocas.get(id)).find(Boolean) || null;
+                const identificador = ids[0] || '';
+                return {
+                    status: correspondencia ? 'TROCADA' : (ids.length ? 'PENDENTE' : 'NÃO IDENTIFICADA'),
+                    usuario: valorColunaConferencia(linha, ['USUARIO','COLABORADOR','NOME']),
+                    placa: valorColunaConferencia(linha, ['PLACAVOKE','PLACA','PATRIMONIO','ETIQUETA']),
+                    serial: valorColunaConferencia(linha, ['SERIAL','SERIE','SN']),
+                    setor: valorColunaConferencia(linha, ['SETOR','DEPARTAMENTO']),
+                    identificador,
+                    ids,
+                    correspondencia
+                };
+            });
+            const trocadas = resultadoConferenciaTrocas.filter(x=>x.status==='TROCADA').length;
+            const pendentes = resultadoConferenciaTrocas.filter(x=>x.status==='PENDENTE').length;
+            const semMatch = resultadoConferenciaTrocas.filter(x=>x.status==='NÃO IDENTIFICADA').length;
+            document.getElementById('conferenciaResumo').style.display = 'block';
+            document.getElementById('conferenciaQtdTrocadas').textContent = trocadas;
+            document.getElementById('conferenciaQtdPendentes').textContent = pendentes;
+            document.getElementById('conferenciaQtdSemMatch').textContent = semMatch;
+            document.getElementById('btnExportarConferenciaTrocas').style.display = 'inline-flex';
+            renderizarResultadoConferenciaTrocas();
+            showToast('Conferência concluída: ' + resultadoConferenciaTrocas.length + ' máquinas analisadas.', 'success');
+        } catch (erro) {
+            console.error('Erro na conferência de trocas:', erro);
+            showToast('Não foi possível ler os arquivos. Confira se são Excel ou CSV válidos.', 'error');
+        }
+    }
+
+    function renderizarResultadoConferenciaTrocas() {
+        const alvo = document.getElementById('conferenciaResultado');
+        const linhas = resultadoConferenciaTrocas;
+        const escapar = valor => String(valor ?? '').replace(/[&<>"']/g, c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+        alvo.innerHTML = `
+            <div style="display:flex;gap:10px;flex-wrap:wrap;margin:14px 0;">
+                <button class="ms-btn ms-btn-sm" onclick="filtrarResultadoConferencia('TODOS')">Todas (${linhas.length})</button>
+                <button class="ms-btn ms-btn-sm ms-btn-secondary" onclick="filtrarResultadoConferencia('TROCADA')">Trocadas</button>
+                <button class="ms-btn ms-btn-sm ms-btn-secondary" onclick="filtrarResultadoConferencia('PENDENTE')">Pendentes</button>
+                <button class="ms-btn ms-btn-sm ms-btn-secondary" onclick="filtrarResultadoConferencia('NÃO IDENTIFICADA')">Não identificadas</button>
+            </div>
+            <div style="overflow:auto;">
+                <table class="ms-table" style="width:100%;min-width:680px;">
+                    <thead><tr><th>Status</th><th>Usuário</th><th>Placa / Patrimônio</th><th>Serial / SN</th><th>Setor</th><th>Correspondência</th></tr></thead>
+                    <tbody>${linhas.map((item,index)=>`<tr data-conferencia-status="${item.status}">
+                        <td><strong>${escapar(item.status)}</strong></td><td>${escapar(item.usuario||'—')}</td>
+                        <td>${escapar(item.placa||'—')}</td><td>${escapar(item.serial||'—')}</td>
+                        <td>${escapar(item.setor||'—')}</td><td>${escapar(item.correspondencia ? 'Encontrada no arquivo de trocas' : '—')}</td>
+                    </tr>`).join('')}</tbody>
+                </table>
+            </div>`;
+    }
+
+    function filtrarResultadoConferencia(status) {
+        document.querySelectorAll('#conferenciaResultado tbody tr').forEach(linha => {
+            linha.style.display = status === 'TODOS' || linha.dataset.conferenciaStatus === status ? '' : 'none';
+        });
+    }
+
+    function exportarConferenciaTrocas() {
+        if (!resultadoConferenciaTrocas.length) return;
+        const dados = resultadoConferenciaTrocas.map(item => ({
+            Status: item.status, Usuario: item.usuario, 'Placa/Patrimonio': item.placa,
+            'Serial/SN': item.serial, Setor: item.setor, Identificadores: item.ids.join(' | ')
+        }));
+        const ws = XLSX.utils.json_to_sheet(dados);
+        const wb = XLSX.utils.book_new();
+        XLSX.utils.book_append_sheet(wb, ws, 'Conferencia');
+        XLSX.writeFile(wb, 'conferencia_de_trocas.xlsx');
     }
 
     function showSettingsSection(sectionId) {
