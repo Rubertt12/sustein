@@ -2709,9 +2709,10 @@ table{max-width:100%;border-collapse:separate}
             ].map(normalizarIdentificadorImportacao).filter(Boolean);
             return !identifiers.length || !identifiers.some(id => baseIdentifiers.has(id));
         }).length;
-        const deliveredMachines = registrosComputadoresDashboard.length;
+        // Importados entram na quantidade contabilizada como entrega, sem aumentar a meta total do projeto.
+        const deliveredMachines = registrosComputadoresDashboard.length + importedAdditionalCount;
         const configuredTarget = Number(dashboardSettings.deliveryProjectTarget) || 0;
-        const projectTarget = configuredTarget > 0 ? configuredTarget : totalMachinesInBase + importedAdditionalCount;
+        const projectTarget = configuredTarget > 0 ? configuredTarget : totalMachinesInBase;
         const remainingMachines = Math.max(projectTarget - deliveredMachines, 0);
 
         document.getElementById('kpi-delivered-project').innerText = deliveredMachines;
