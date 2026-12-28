@@ -2897,7 +2897,7 @@ table{max-width:100%;border-collapse:separate}
         const baseProjetoMaquinas = await db.ativos.toArray();
         inventarioImportadoRelatorioCache = await db.ativosImportados.toArray();
         const registrosRelatorioTrocas = obterRegistrosComputadoresRelatorio();
-        const entregasPositivoSemTroca = registrosRelatorioTrocas.filter(ehEntregaSemTrocaRelatorio).length;
+        const entregasSemTroca = registrosRelatorioTrocas.filter(ehEntregaSemTrocaRelatorio).length;
         const deliveredMachines = registrosRelatorioTrocas.filter(ehTrocaComputadorConcluidaRelatorio).length;
         const projectTarget = baseProjetoMaquinas.length;
         const remainingMachines = Math.max(projectTarget - deliveredMachines, 0);
