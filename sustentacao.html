@@ -10356,3 +10356,105 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
   .machine-pagination-controls { gap: 4px !important; }
 }
 </style>
+
+
+<style id="sustein-settings-mobile-layout-v1">
+/* Configurações: reorganização responsiva sem alterar conteúdo ou comportamento. */
+@media (max-width: 768px) {
+  #panel-configuracoes { width:100%; min-width:0; max-width:100%; padding:0!important; }
+  #panel-configuracoes, #panel-configuracoes * { box-sizing:border-box; }
+  #panel-configuracoes .settings-main-menu,
+  #panel-configuracoes .settings-sub-view { width:100%; min-width:0; max-width:100%; }
+  #panel-configuracoes .settings-header {
+    display:flex!important; align-items:center!important; flex-wrap:wrap!important;
+    gap:9px!important; min-width:0; margin-bottom:12px!important;
+  }
+  #panel-configuracoes .settings-header h3 {
+    flex:1 1 180px; min-width:0; margin:0!important;
+    font-size:clamp(17px,4.5vw,21px)!important; line-height:1.25!important;
+    overflow-wrap:anywhere;
+  }
+  #panel-configuracoes .settings-header > button { flex:0 0 auto; margin:0!important; }
+  #panel-configuracoes .settings-description { font-size:13px!important; line-height:1.5; }
+  #panel-configuracoes .settings-menu-buttons {
+    display:grid!important; grid-template-columns:repeat(2,minmax(0,1fr))!important;
+    gap:9px!important; width:100%; min-width:0;
+  }
+  #panel-configuracoes .settings-menu-buttons > button {
+    display:flex!important; align-items:center!important; justify-content:flex-start!important;
+    gap:8px!important; width:100%!important; min-width:0!important; min-height:64px!important;
+    height:auto!important; padding:11px 10px!important; white-space:normal!important;
+    text-align:left!important; line-height:1.3!important; font-size:12px!important;
+    overflow-wrap:anywhere;
+  }
+  #panel-configuracoes .settings-menu-buttons > button .material-symbols-rounded {
+    flex:0 0 21px; font-size:20px!important;
+  }
+  #panel-configuracoes .settings-section-content { width:100%; min-width:0; padding:0!important; }
+  #panel-configuracoes .settings-group-item {
+    display:flex!important; flex-direction:column!important; align-items:stretch!important;
+    gap:10px!important; width:100%; min-width:0; padding:13px!important;
+    margin-bottom:10px!important; border-radius:12px!important;
+  }
+  #panel-configuracoes .settings-group-item > div:first-child { min-width:0; width:100%; }
+  #panel-configuracoes .settings-item-title { font-size:13px!important; line-height:1.4!important; }
+  #panel-configuracoes .settings-group-item p,
+  #panel-configuracoes .settings-sub-view > p { font-size:12px!important; line-height:1.5!important; }
+  #panel-configuracoes .config-actions,
+  #panel-configuracoes .settings-group-item > button {
+    display:flex!important; flex-wrap:wrap!important; align-items:center!important;
+    gap:7px!important; width:100%; min-width:0; margin-top:0!important;
+  }
+  #panel-configuracoes .config-actions > button,
+  #panel-configuracoes .settings-group-item > button {
+    flex:1 1 105px; min-width:0!important; max-width:100%;
+    min-height:42px!important; padding:9px 10px!important; white-space:normal!important;
+    font-size:12px!important; line-height:1.25!important;
+  }
+  #panel-configuracoes .config-actions .switch,
+  #panel-configuracoes .settings-group-item .switch { align-self:flex-end; }
+  #panel-configuracoes .color-settings-hero {
+    display:flex!important; flex-direction:column!important; align-items:stretch!important;
+    gap:13px!important; padding:13px!important; min-width:0;
+  }
+  #panel-configuracoes .accent-color-controls,
+  #panel-configuracoes .text-color-settings-controls,
+  #panel-configuracoes .color-mode-buttons {
+    display:flex!important; flex-wrap:wrap!important; align-items:center!important;
+    gap:8px!important; width:100%; min-width:0;
+  }
+  #panel-configuracoes .accent-color-hex { flex:1 1 105px; min-width:0!important; width:auto!important; }
+  #panel-configuracoes .accent-color-controls > button { flex:1 1 100%; min-width:0; }
+  #panel-configuracoes .color-presets { display:grid!important; grid-template-columns:repeat(4,minmax(0,1fr))!important; gap:7px!important; }
+  #panel-configuracoes .color-preset { min-width:0!important; padding:8px 4px!important; }
+  #panel-configuracoes .color-preview-stage { display:flex!important; flex-wrap:wrap!important; gap:10px!important; }
+  #panel-configuracoes .color-preview-stage > * { min-width:0; max-width:100%; }
+  #panel-configuracoes .customizer-grid {
+    display:grid!important; grid-template-columns:minmax(0,1fr)!important;
+    gap:11px!important; width:100%; min-width:0;
+  }
+  #panel-configuracoes .customizer-grid > label { display:flex; flex-direction:column; gap:6px; width:100%; min-width:0; }
+  #panel-configuracoes input:not([type="checkbox"]):not([type="radio"]),
+  #panel-configuracoes select,
+  #panel-configuracoes textarea { max-width:100%; min-width:0; }
+  #panel-configuracoes .custom-color-presets {
+    display:grid!important; grid-template-columns:repeat(2,minmax(0,1fr))!important; gap:9px!important;
+  }
+  #panel-configuracoes .custom-color-preset { min-width:0!important; width:100%!important; }
+  #panel-configuracoes .customizer-actions { display:flex!important; flex-direction:column!important; align-items:stretch!important; gap:10px!important; }
+  #panel-configuracoes .customizer-actions > * { width:100%; min-width:0; }
+  #panel-configuracoes .table-container,
+  #panel-configuracoes .table-responsive,
+  #panel-configuracoes .report-table-container,
+  #panel-configuracoes .settings-table-wrap { width:100%; max-width:100%; overflow-x:auto!important; -webkit-overflow-scrolling:touch; }
+  #panel-configuracoes table { min-width:560px; }
+  #panel-configuracoes .settings-sub-view > *,
+  #panel-configuracoes .settings-main-menu > * { min-width:0; max-width:100%; }
+}
+@media (max-width: 420px) {
+  #panel-configuracoes .settings-menu-buttons { grid-template-columns:minmax(0,1fr)!important; }
+  #panel-configuracoes .settings-menu-buttons > button { min-height:52px!important; }
+  #panel-configuracoes .color-presets { grid-template-columns:repeat(3,minmax(0,1fr))!important; }
+  #panel-configuracoes .custom-color-presets { grid-template-columns:minmax(0,1fr)!important; }
+}
+</style>
