@@ -3089,7 +3089,9 @@ table{max-width:100%;border-collapse:separate}
                 const status = String(item.status || item.Status || 'IMPORTADO');
                 return "<tr>" +
                     [usuario,placa,serial,positivo,setor].map(valor => "<td>"+escaparHtmlImportacao(valor)+"</td>").join("") +
-                    "<td>" + getStatusBadge(status) + "</td>" +
+                    '<td><select class="status-inline-select" aria-label="Alterar status do equipamento" onchange="alterarStatusAtivoImportado(' + Number(item.id) + ', this.value)">' +
+                        ['IMPORTADO','PENDENTE','TROCA EFETUADA','ENTREGUE'].map(op => '<option value="' + op + '"' + (String(status).toUpperCase() === op ? ' selected' : '') + '>' + op + '</option>').join('') +
+                    '</select></td>' +
                     "<td>Importação manual</td>" +
                     '<td><button class="btn-icon btn-editar" onclick="editarAtivoImportado(' + Number(item.id) + ')" title="Editar equipamento e status"><span class="material-symbols-rounded">edit</span></button></td>' +
                     "</tr>";
@@ -3099,6 +3101,26 @@ table{max-width:100%;border-collapse:separate}
             console.error("Erro ao atualizar relatório do inventário importado:", erro);
             tbody.innerHTML = "";
             vazio.style.display = "flex";
+        }
+    }
+
+    async function alterarStatusAtivoImportado(id, novoStatus) {
+        const statusPermitidos = ['IMPORTADO','PENDENTE','TROCA EFETUADA','ENTREGUE'];
+        const status = String(novoStatus || '').toUpperCase();
+        if (!statusPermitidos.includes(status)) return;
+        try {
+            const item = await db.ativosImportados.get(Number(id));
+            if (!item) throw new Error('Equipamento importado não encontrado.');
+            item.status = status;
+            await db.ativosImportados.put(item);
+            await carregarInventarioImportadoRelatorio();
+            if (typeof atualizarVisualizacaoRelatorio === 'function') atualizarVisualizacaoRelatorio();
+            if (typeof atualizarDashboard === 'function') await atualizarDashboard();
+            if (typeof showToast === 'function') showToast('Status atualizado para ' + status + '.', 'success');
+        } catch (erro) {
+            console.error('Erro ao alterar status do equipamento:', erro);
+            if (typeof showToast === 'function') showToast('Não foi possível atualizar o status.', 'error');
+            await carregarInventarioImportadoRelatorio();
         }
     }
 
@@ -9561,6 +9583,10 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
 #dashboardCollapsibleContent #appointments-feed{scrollbar-width:thin;scrollbar-color:rgba(148,163,184,.55) transparent}
 </style>
 
+<style id="sustein-inline-status-select-v1">
+.status-inline-select{min-width:145px;max-width:100%;padding:7px 28px 7px 10px;border:1px solid var(--border-color,rgba(148,163,184,.35));border-radius:8px;background:var(--card-bg,var(--background-secondary,#172b43));color:var(--text-color,inherit);font:inherit;font-size:12px;font-weight:600;cursor:pointer}
+.status-inline-select:focus{outline:2px solid var(--primary-color,#0d9488);outline-offset:2px}
+</style>
 </body>
 </html>
 <style id="sustein-centered-inventory-tables">
