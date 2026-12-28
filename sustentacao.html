@@ -2489,7 +2489,7 @@ table{max-width:100%;border-collapse:separate}
             ].map(normalizarIdentificadorImportacao).filter(Boolean).forEach(id => identificadoresContabilizados.add(id));
         };
         trocasRealizadas
-            .filter(item => !item.retornadaEstoque && !ehEntregaDeMaquina(item))
+            .filter(item => !item.retornadaEstoque)
             .forEach(adicionarIdsContabilizados);
         importados
             .filter(item => !item.retornadaEstoque && !item.devolvidoEstoque)
@@ -2900,11 +2900,12 @@ table{max-width:100%;border-collapse:separate}
             maquinasContabilizadas++;
         };
 
-        // Cada registro efetivo de troca conta uma vez. Devoluções ao estoque
-        // e entregas de estoque (movimentação separada) não são troca concluída.
+        // Trocas concluídas e entregas de máquinas contam no progresso.
+        // Somente devoluções ao estoque são excluídas; identificadores deduplicam
+        // quando a mesma máquina aparece nos dois fluxos.
         trocasRealizadas
-            .filter(item => !item.retornadaEstoque && !ehEntregaDeMaquina(item))
-            .forEach((item, index) => contabilizarUmaMaquina({...item, __trocaIndex:index}, 'troca'));
+            .filter(item => !item.retornadaEstoque)
+            .forEach((item, index) => contabilizarUmaMaquina({...item, __trocaIndex:index}, 'movimentacao'));
 
         // Todo equipamento cadastrado no Inventário Importado conta no progresso,
         // inclusive com status IMPORTADO. O status não é alterado por esta KPI.
