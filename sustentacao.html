@@ -2872,10 +2872,7 @@ table{max-width:100%;border-collapse:separate}
         const baseProjetoMaquinas = await db.ativos.toArray();
         inventarioImportadoRelatorioCache = await db.ativosImportados.toArray();
         const registrosRelatorioTrocas = obterRegistrosComputadoresRelatorio();
-        const statusTrocaConcluida = item => String(
-            item?.status ?? item?.Status ?? item?.situacao ?? item?.statusTroca ?? item?.resultado ?? ''
-        ).normalize('NFD').replace(/[\\u0300-\\u036f]/g, '').trim().toUpperCase() === 'TROCA EFETUADA';
-        const deliveredMachines = registrosRelatorioTrocas.filter(statusTrocaConcluida).length;
+        const deliveredMachines = registrosRelatorioTrocas.filter(ehTrocaComputadorConcluidaRelatorio).length;
         const projectTarget = baseProjetoMaquinas.length;
         const remainingMachines = Math.max(projectTarget - deliveredMachines, 0);
 
@@ -3228,6 +3225,19 @@ table{max-width:100%;border-collapse:separate}
         // Importados e importados já editados aparecem antes das trocas comuns.
         registros.sort((a, b) => Number(!!(b.__importado || b.importadoNovo)) - Number(!!(a.__importado || a.importadoNovo)));
         return registros;
+    }
+
+    function ehTrocaComputadorConcluidaRelatorio(item) {
+        if (!item || item.retornadaEstoque || ehEntregaDeMaquina(item)) return false;
+        // Linhas da aba "Trocas Computadores" já representam trocas finalizadas.
+        // No Inventário Importado, exigir que o usuário tenha marcado TROCA EFETUADA.
+        if (item.__importado) {
+            const status = normalizarStatusMovimentacao(
+                item.status ?? item.Status ?? item.situacao ?? item.statusTroca ?? item.resultado ?? ''
+            );
+            return status === 'TROCA EFETUADA';
+        }
+        return true;
     }
 
     async function carregarInventarioImportadoRelatorio() {
@@ -6306,13 +6316,9 @@ table{max-width:100%;border-collapse:separate}
                 inventarioImportadoRelatorioCache = await db.ativosImportados.toArray();
             }
             const registros = obterRegistrosComputadoresRelatorio();
-            const normalizarStatusContador = valor => String(valor || '').trim().normalize('NFD').replace(/[\u0300-\u036f]/g, '').toUpperCase();
-            // Conta cada linha exibida que esteja marcada como troca efetuada.
-            // Não deduplica por serial/placa: o contador deve refletir os registros do relatório.
-            const total = registros.filter(item => {
-                const status = item.status ?? item.Status ?? item.situacao ?? item.statusTroca ?? item.resultado ?? '';
-                return normalizarStatusContador(status) === 'TROCA EFETUADA';
-            }).length;
+            // Usa o mesmo critério da KPI: linhas da aba de trocas finalizadas
+            // contam como concluídas; inventário importado exige status explícito.
+            const total = registros.filter(ehTrocaComputadorConcluidaRelatorio).length;
             contador.textContent = String(total);
         } catch (erro) {
             console.error('Erro ao atualizar contador de trocas efetuadas:', erro);
