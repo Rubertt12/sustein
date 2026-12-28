@@ -2888,9 +2888,15 @@ table{max-width:100%;border-collapse:separate}
         const statusTrocaConcluida = item => String(item?.status || item?.Status || item?.situacao || item?.statusTroca || '')
             .normalize('NFD').replace(/[\\u0300-\\u036f]/g, '').trim().toUpperCase() === 'TROCA EFETUADA';
 
+        // Cada registro mantido em "Trocas de Computadores" representa uma troca
+        // efetivamente registrada. Não exigir o texto do status aqui: registros antigos
+        // podem ter status vazio ou nomenclatura legada, mas continuam no relatório.
         trocasRealizadas
-            .filter(item => !item.retornadaEstoque && statusTrocaConcluida(item))
+            .filter(item => !item.retornadaEstoque && !item.devolvidoEstoque)
             .forEach(adicionarIdentificadoresConcluidos);
+
+        // No Inventário Importado, só entram os itens explicitamente marcados como
+        // TROCA EFETUADA; IMPORTADO/PENDENTE não significa troca concluída.
         registrosImportadosProjeto
             .filter(item => !item.retornadaEstoque && !item.devolvidoEstoque && statusTrocaConcluida(item))
             .forEach(adicionarIdentificadoresConcluidos);
