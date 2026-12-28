@@ -9369,54 +9369,133 @@ table{max-width:100%}
 @media(max-width:380px){.asset-search-status-filters{grid-template-columns:minmax(0,1fr)}.card{padding:11px!important}}
 </style>
 
-<style id="sustein-dashboard-resize-v1">
-.sustein-dashboard-resize-toolbar{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin:0 0 14px;padding:10px 13px;border:1px solid var(--border-color,rgba(148,163,184,.2));border-radius:12px;background:var(--card-bg,rgba(148,163,184,.04));color:var(--text-secondary,#64748b);font:600 12px Inter,Arial,sans-serif}
-.sustein-dashboard-resize-toolbar>span{display:inline-flex;align-items:center;gap:8px}
-.sustein-dashboard-resize-toolbar .material-symbols-rounded{font-size:18px;color:#0d9488}
-.sustein-dashboard-resize-toolbar button{display:inline-flex;align-items:center;gap:6px}
-#dashboardCollapsibleContent .kpi-container,#dashboardCollapsibleContent .charts-row{display:grid!important;grid-template-columns:repeat(12,minmax(0,1fr))!important;grid-auto-flow:row dense;grid-auto-rows:14px;align-items:stretch;min-width:0}
-#dashboardCollapsibleContent .kpi-card[data-resize-id],#dashboardCollapsibleContent .charts-row>.card[data-resize-id]{position:relative!important;box-sizing:border-box!important;min-width:0!important;width:auto!important;max-width:none!important;grid-column:span var(--resize-cols,2);grid-row:span var(--resize-rows,8);height:auto!important;min-height:0!important;overflow:hidden}
-#dashboardCollapsibleContent .charts-row>.card[data-resize-id]{grid-column:span var(--resize-cols,6);grid-row:span var(--resize-rows,18)}
-#dashboardCollapsibleContent [data-resize-id]>.sustein-resize-grip{position:absolute;right:3px;bottom:3px;z-index:8;width:22px;height:22px;display:flex;align-items:center;justify-content:center;border:1px solid rgba(148,163,184,.38);border-radius:7px;background:var(--card-bg,#172b43);color:var(--text-secondary,#94a3b8);cursor:nwse-resize;touch-action:none;opacity:.8;transition:opacity .15s,background .15s,color .15s;user-select:none}
-#dashboardCollapsibleContent [data-resize-id]:hover>.sustein-resize-grip,#dashboardCollapsibleContent [data-resize-id]>.sustein-resize-grip:focus{opacity:1;background:var(--primary-color,#0d9488);color:#fff;outline:2px solid rgba(13,148,136,.18)}
+<style id="sustein-dashboard-resize-v2">
+/* Layout responsivo do dashboard: KPIs e painéis mantêm larguras legíveis */
+#dashboardCollapsibleContent .kpi-container,
+#dashboardCollapsibleContent .charts-row{
+  display:grid!important;
+  grid-template-columns:repeat(12,minmax(0,1fr))!important;
+  grid-auto-flow:row;
+  grid-auto-rows:12px;
+  align-items:stretch;
+  gap:14px;
+  width:100%;
+  min-width:0;
+}
+#dashboardCollapsibleContent .kpi-card[data-resize-id],
+#dashboardCollapsibleContent .charts-row>.card[data-resize-id]{
+  position:relative!important;
+  box-sizing:border-box!important;
+  min-width:0!important;
+  width:auto!important;
+  max-width:none!important;
+  height:auto!important;
+  min-height:0!important;
+  overflow:hidden;
+  grid-column:span var(--resize-cols,4);
+  grid-row:span var(--resize-rows,9);
+}
+#dashboardCollapsibleContent .charts-row>.card[data-resize-id]{
+  grid-column:span var(--resize-cols,6);
+  grid-row:span var(--resize-rows,20);
+}
+#dashboardCollapsibleContent [data-resize-id]>.sustein-resize-grip{
+  position:absolute;right:4px;bottom:4px;z-index:8;width:22px;height:22px;
+  display:flex;align-items:center;justify-content:center;
+  border:1px solid rgba(148,163,184,.38);border-radius:7px;
+  background:var(--card-bg,#172b43);color:var(--text-secondary,#94a3b8);
+  cursor:nwse-resize;touch-action:none;opacity:.72;user-select:none;
+}
+#dashboardCollapsibleContent [data-resize-id]:hover>.sustein-resize-grip,
+#dashboardCollapsibleContent [data-resize-id]>.sustein-resize-grip:focus{
+  opacity:1;background:var(--primary-color,#0d9488);color:#fff;
+}
 #dashboardCollapsibleContent [data-resize-id]>.sustein-resize-grip .material-symbols-rounded{font-size:16px;pointer-events:none}
-#dashboardCollapsibleContent .kpi-card[data-resize-id],#dashboardCollapsibleContent .charts-row>.card[data-resize-id]{padding-bottom:30px!important}
-#dashboardCollapsibleContent .charts-row>.card[data-resize-id] #sector-chart-container,#dashboardCollapsibleContent .charts-row>.card[data-resize-id] #monitor-sector-chart-container{max-height:calc(100% - 32px);overflow:auto}
-@media(max-width:768px){.sustein-dashboard-resize-toolbar{align-items:flex-start}#dashboardCollapsibleContent .kpi-container,#dashboardCollapsibleContent .charts-row{grid-template-columns:repeat(2,minmax(0,1fr))!important;grid-auto-rows:auto;gap:10px}#dashboardCollapsibleContent .kpi-card[data-resize-id],#dashboardCollapsibleContent .charts-row>.card[data-resize-id]{grid-column:span 1!important;grid-row:auto!important;min-height:105px!important;height:auto!important}#dashboardCollapsibleContent [data-resize-id]>.sustein-resize-grip{display:none!important}}
-@media(prefers-reduced-motion:reduce){#dashboardCollapsibleContent [data-resize-id]>.sustein-resize-grip{transition:none}}
+#dashboardCollapsibleContent .kpi-card[data-resize-id]{padding-bottom:26px!important}
+#dashboardCollapsibleContent .charts-row>.card[data-resize-id]{padding-bottom:28px!important}
+#dashboardCollapsibleContent .charts-row>.card[data-resize-id] #sector-chart-container,
+#dashboardCollapsibleContent .charts-row>.card[data-resize-id] #monitor-sector-chart-container{max-height:calc(100% - 32px);overflow:auto}
+@media(max-width:900px){
+  #dashboardCollapsibleContent .kpi-container{grid-template-columns:repeat(6,minmax(0,1fr))!important}
+  #dashboardCollapsibleContent .kpi-card[data-resize-id]{grid-column:span 3}
+  #dashboardCollapsibleContent .charts-row{grid-template-columns:repeat(6,minmax(0,1fr))!important}
+  #dashboardCollapsibleContent .charts-row>.card[data-resize-id]{grid-column:span 6}
+}
+@media(max-width:600px){
+  #dashboardCollapsibleContent .kpi-container,
+  #dashboardCollapsibleContent .charts-row{grid-template-columns:repeat(2,minmax(0,1fr))!important;grid-auto-rows:auto;gap:10px}
+  #dashboardCollapsibleContent .kpi-card[data-resize-id],
+  #dashboardCollapsibleContent .charts-row>.card[data-resize-id]{grid-column:span 2!important;grid-row:auto!important;min-height:110px!important;height:auto!important}
+  #dashboardCollapsibleContent [data-resize-id]>.sustein-resize-grip{display:none!important}
+}
 </style>
-<script id="sustein-dashboard-resize-v1">
+<script id="sustein-dashboard-resize-v2">
 (function(){
 'use strict';
-const KEY='sustein.dashboard.panelSizes.v1';
-const DEFAULTS={'kpi-card-total-trades':{cols:2,rows:8},'kpi-card-appointments':{cols:2,rows:8},'kpi-card-total-sectors':{cols:2,rows:8},'kpi-card-multiple-trades':{cols:2,rows:8},'kpi-card-monitor-trades':{cols:2,rows:8},'kpi-card-project-progress':{cols:2,rows:8},'card-computer-sector-chart':{cols:6,rows:18},'card-recent-activity-feed':{cols:6,rows:18},'card-appointments-feed':{cols:6,rows:18},'card-multiple-trades-card':{cols:6,rows:18},'card-monitor-sector-chart':{cols:6,rows:18}};
+const KEY='sustein.dashboard.panelSizes.v2';
+const DEFAULTS={
+'kpi-card-total-trades':{cols:4,rows:9},
+'kpi-card-appointments':{cols:4,rows:9},
+'kpi-card-total-sectors':{cols:4,rows:9},
+'kpi-card-multiple-trades':{cols:4,rows:9},
+'kpi-card-monitor-trades':{cols:4,rows:9},
+'kpi-card-project-progress':{cols:4,rows:9},
+'card-computer-sector-chart':{cols:6,rows:20},
+'card-recent-activity-feed':{cols:6,rows:20},
+'card-appointments-feed':{cols:6,rows:20},
+'card-multiple-trades-card':{cols:6,rows:20},
+'card-monitor-sector-chart':{cols:6,rows:20}
+};
 const clamp=(n,min,max)=>Math.max(min,Math.min(max,n));
 function read(){try{return JSON.parse(localStorage.getItem(KEY)||'{}')||{}}catch(_){return {}}}
 function save(v){try{localStorage.setItem(KEY,JSON.stringify(v))}catch(_){}}
+function limits(id){return id.startsWith('kpi-')?{min:3,max:12}:{min:4,max:12}}
 function addHandles(){
+const sizes=read();
 Object.keys(DEFAULTS).forEach(id=>{
 const el=document.getElementById(id);if(!el)return;
-const size=read()[id]||DEFAULTS[id];el.dataset.resizeId=id;
-el.style.setProperty('--resize-cols',clamp(Number(size.cols)||DEFAULTS[id].cols,2,12));
-el.style.setProperty('--resize-rows',clamp(Number(size.rows)||DEFAULTS[id].rows,6,42));
+const lim=limits(id),size=sizes[id]||DEFAULTS[id];
+const cols=clamp(Number(size.cols)||DEFAULTS[id].cols,lim.min,lim.max);
+const rows=clamp(Number(size.rows)||DEFAULTS[id].rows,7,40);
+el.dataset.resizeId=id;
+el.style.setProperty('--resize-cols',cols);
+el.style.setProperty('--resize-rows',rows);
 if(el.querySelector(':scope > .sustein-resize-grip'))return;
-const grip=document.createElement('button');grip.type='button';grip.className='sustein-resize-grip';grip.setAttribute('aria-label','Redimensionar painel '+id);grip.title='Arraste para redimensionar';grip.innerHTML='<span class="material-symbols-rounded" aria-hidden="true">open_in_full</span>';
+const grip=document.createElement('button');grip.type='button';grip.className='sustein-resize-grip';
+grip.setAttribute('aria-label','Redimensionar painel '+id);grip.title='Arraste para redimensionar';
+grip.innerHTML='<span class="material-symbols-rounded" aria-hidden="true">open_in_full</span>';
 grip.addEventListener('pointerdown',start);grip.addEventListener('click',e=>e.stopPropagation());el.appendChild(grip);
 });
 }
 function start(e){
-if(e.button!==0||matchMedia('(max-width: 768px)').matches)return;
+if(e.button!==0||matchMedia('(max-width: 600px)').matches)return;
 const grip=e.currentTarget,el=grip.parentElement,id=el.dataset.resizeId,grid=el.parentElement;if(!id||!grid)return;
 e.preventDefault();e.stopPropagation();
-const sx=e.clientX,sy=e.clientY,sc=Number(el.style.getPropertyValue('--resize-cols'))||DEFAULTS[id].cols,sr=Number(el.style.getPropertyValue('--resize-rows'))||DEFAULTS[id].rows;
-const css=getComputedStyle(grid),gx=parseFloat(css.columnGap)||14,gy=parseFloat(css.rowGap)||14,cw=(grid.clientWidth-gx*11)/12+gx,ch=14+gy,sizes=read();
+const lim=limits(id),sx=e.clientX,sy=e.clientY;
+const sc=Number(el.style.getPropertyValue('--resize-cols'))||DEFAULTS[id].cols;
+const sr=Number(el.style.getPropertyValue('--resize-rows'))||DEFAULTS[id].rows;
+const css=getComputedStyle(grid),gx=parseFloat(css.columnGap)||14,gy=parseFloat(css.rowGap)||14;
+const columns=grid.matches('.kpi-container')&&innerWidth<=900?6:12;
+const cw=(grid.clientWidth-gx*(columns-1))/columns+gx,ch=12+gy,sizes=read();
 grip.setPointerCapture(e.pointerId);
-function move(ev){const cols=clamp(Math.round(sc+(ev.clientX-sx)/cw),2,12),rows=clamp(Math.round(sr+(ev.clientY-sy)/ch),6,42);el.style.setProperty('--resize-cols',cols);el.style.setProperty('--resize-rows',rows);sizes[id]={cols,rows}}
+function move(ev){
+const cols=clamp(Math.round(sc+(ev.clientX-sx)/cw),lim.min,lim.max);
+const rows=clamp(Math.round(sr+(ev.clientY-sy)/ch),7,40);
+el.style.setProperty('--resize-cols',cols);el.style.setProperty('--resize-rows',rows);sizes[id]={cols,rows};
+}
 function done(){grip.removeEventListener('pointermove',move);grip.removeEventListener('pointerup',done);grip.removeEventListener('pointercancel',done);save(sizes)}
 grip.addEventListener('pointermove',move);grip.addEventListener('pointerup',done);grip.addEventListener('pointercancel',done);
 }
-function reset(){try{localStorage.removeItem(KEY)}catch(_){}Object.keys(DEFAULTS).forEach(id=>{const el=document.getElementById(id);if(el){el.style.setProperty('--resize-cols',DEFAULTS[id].cols);el.style.setProperty('--resize-rows',DEFAULTS[id].rows)}})}
-function init(){addHandles();document.querySelectorAll('#susteinResetDashboardSizes').forEach(btn=>{if(!btn.dataset.bound){btn.dataset.bound='1';btn.addEventListener('click',reset)}})const panel=document.getElementById('panel-dashboard');if(panel&&!panel.dataset.resizeObserver){panel.dataset.resizeObserver='1';new MutationObserver(addHandles).observe(panel,{childList:true,subtree:true})}}
+function reset(){
+try{localStorage.removeItem(KEY)}catch(_){}
+Object.keys(DEFAULTS).forEach(id=>{const el=document.getElementById(id);if(el){el.style.setProperty('--resize-cols',DEFAULTS[id].cols);el.style.setProperty('--resize-rows',DEFAULTS[id].rows)}});
+}
+function init(){
+addHandles();
+document.querySelectorAll('#susteinResetDashboardSizes').forEach(btn=>{if(!btn.dataset.bound){btn.dataset.bound='1';btn.addEventListener('click',reset)}});
+const panel=document.getElementById('panel-dashboard');
+if(panel&&!panel.dataset.resizeObserver){panel.dataset.resizeObserver='1';new MutationObserver(addHandles).observe(panel,{childList:true,subtree:true})}
+}
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',init,{once:true});else init();
 })();
 </script>
