@@ -5889,6 +5889,64 @@ table{max-width:100%;border-collapse:separate}
         );
     }
 
+    let gruposDuplicacoesPendentes = [];
+    let listaDuplicacoesPendente = null;
+
+    function escaparHtmlDuplicacao(valor) {
+        return String(valor ?? '').replace(/[&<>"']/g, caractere => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[caractere]));
+    }
+
+    function resumoRegistroDuplicacao(item) {
+        const campos = [
+            ['Usuário / colaborador', item.usuario || item.colaborador || item.nome || item.nomeUsuario],
+            ['Modelo', item.modelo || item.equipamento || item.tipo],
+            ['Placa Voke', item.placaVoke || item.placa || item.patrimonio],
+            ['Serial Voke', item.serialVoke || item.serial || item.numeroSerie || item.serialMaquina || item.serialMonitor],
+            ['Positivo', item.maquinaPositivo || item.positivo],
+            ['Setor', item.setor || item.departamento],
+            ['Centro de custo', item.centroCusto || item.cc],
+            ['Data', item.data || item.dataTroca || item.dataRegistro],
+            ['Status', item.status || item.Status]
+        ].filter(([_, valor]) => valor !== undefined && valor !== null && String(valor).trim() !== '');
+        return campos.map(([nome, valor]) => '<div style="display:flex;justify-content:space-between;gap:10px;padding:5px 0;border-bottom:1px solid var(--border-color,#ddd);"><span style="opacity:.7;">' + escaparHtmlDuplicacao(nome) + '</span><strong style="text-align:right;overflow-wrap:anywhere;">' + escaparHtmlDuplicacao(valor) + '</strong></div>').join('') || '<span style="opacity:.65;">Sem detalhes adicionais</span>';
+    }
+
+    function renderizarComparacaoDuplicacoes() {
+        const cards = gruposDuplicacoesPendentes.map((grupo, indice) => {
+            const a = listaDuplicacoesPendente[grupo.originalIndex];
+            const b = listaDuplicacoesPendente[grupo.duplicateIndex];
+            return '<section style="border:1px solid var(--border-color,#ccc);border-radius:12px;padding:12px;margin:12px 0;">' +
+                '<div style="font-weight:700;margin-bottom:10px;">Duplicação ' + (indice + 1) + ' — escolha qual registro manter</div>' +
+                '<div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;">' +
+                '<label style="display:block;min-width:0;border:1px solid var(--border-color,#ccc);border-radius:10px;padding:10px;cursor:pointer;"><div style="display:flex;align-items:center;gap:7px;margin-bottom:8px;"><input type="radio" name="duplicacao-' + indice + '" value="original" checked><strong>Manter este</strong></div>' + resumoRegistroDuplicacao(a) + '</label>' +
+                '<label style="display:block;min-width:0;border:1px solid var(--border-color,#ccc);border-radius:10px;padding:10px;cursor:pointer;"><div style="display:flex;align-items:center;gap:7px;margin-bottom:8px;"><input type="radio" name="duplicacao-' + indice + '" value="duplicate"><strong>Manter este</strong></div>' + resumoRegistroDuplicacao(b) + '</label>' +
+                '</div></section>';
+        }).join('');
+        document.getElementById('infoMessage').innerHTML =
+            '<p>Encontrei <b>' + gruposDuplicacoesPendentes.length + '</b> comparação(ões). Os registros estão lado a lado. Escolha qual versão deve permanecer em cada comparação.</p>' +
+            cards +
+            '<div style="display:flex;justify-content:flex-end;gap:8px;flex-wrap:wrap;margin-top:14px;"><button class="ms-btn ms-btn-secondary" onclick="fecharModalInfo()">Cancelar</button><button class="ms-btn ms-btn-primary" onclick="aplicarEscolhasDuplicacoes()">Aplicar escolhas e remover os demais</button></div>';
+        document.getElementById('infoMessage').insertAdjacentHTML('beforeend', '<style>@media(max-width:600px){#infoMessage section>div[style*="grid-template-columns"]{grid-template-columns:1fr!important;}}</style>');
+    }
+
+    function aplicarEscolhasDuplicacoes() {
+        if (!listaDuplicacoesPendente || !gruposDuplicacoesPendentes.length) return;
+        const indicesRemover = gruposDuplicacoesPendentes.map((grupo, indice) => {
+            const escolha = document.querySelector('input[name="duplicacao-' + indice + '"]:checked');
+            return escolha && escolha.value === 'duplicate' ? grupo.originalIndex : grupo.duplicateIndex;
+        }).sort((a,b) => b-a);
+        indicesRemover.forEach(index => listaDuplicacoesPendente.splice(index, 1));
+        salvarTudo();
+        paginaAtual = 1;
+        atualizarVisualizacaoRelatorio();
+        if (typeof atualizarDashboard === 'function') atualizarDashboard();
+        marcarComoDesincronizado();
+        fecharModalInfo();
+        showToast(indicesRemover.length + ' registro(s) duplicado(s) removido(s).', 'success');
+        gruposDuplicacoesPendentes = [];
+        listaDuplicacoesPendente = null;
+    }
+
     function revisarDuplicacoesRelatorio() {
         const ehMonitor = reportTabAtual === 'monitores';
         if (reportTabAtual === 'entregas' || reportTabAtual === 'inventario') {
@@ -5897,7 +5955,7 @@ table{max-width:100%;border-collapse:separate}
         }
         const lista = ehMonitor ? trocasMonitores : trocasRealizadas;
         const vistos = new Map();
-        const remover = [];
+        const grupos = [];
         const normalizarId = valor => normalizarIdentificadorImportacao(valor);
         lista.forEach((item, index) => {
             if (!ehMonitor && (item.retornadaEstoque || ehEntregaDeMaquina(item))) return;
@@ -5908,30 +5966,19 @@ table{max-width:100%;border-collapse:separate}
             if (!ids.length) return;
             const duplicadoDe = ids.map(id => vistos.get(id)).find(v => v !== undefined);
             if (duplicadoDe !== undefined) {
-                remover.push(index);
+                grupos.push({originalIndex: duplicadoDe, duplicateIndex: index});
             } else {
                 ids.forEach(id => vistos.set(id, index));
             }
         });
-        if (!remover.length) {
+        if (!grupos.length) {
             showInfoModal('Revisão concluída', 'Nenhuma duplicação encontrada nesta aba. Os registros foram mantidos.');
             return;
         }
-        const quantidade = remover.length;
-        showConfirmModal(
-            'Duplicações encontradas',
-            'A revisão encontrou <b>' + quantidade + '</b> registro(s) repetido(s), usando placa/serial/identificador do equipamento. O registro mais antigo de cada equipamento será preservado. Deseja remover os repetidos desta lista?',
-            () => {
-                remover.sort((a,b) => b-a).forEach(index => lista.splice(index,1));
-                salvarTudo();
-                paginaAtual = 1;
-                atualizarVisualizacaoRelatorio();
-                if (typeof atualizarDashboard === 'function') atualizarDashboard();
-                showToast(quantidade + ' duplicação(ões) removida(s).', 'success');
-            },
-            'Remover duplicações',
-            'ms-btn-danger'
-        );
+        gruposDuplicacoesPendentes = grupos;
+        listaDuplicacoesPendente = lista;
+        showInfoModal('Comparar registros duplicados', '');
+        renderizarComparacaoDuplicacoes();
     }
 
     function atualizarVisualizacaoRelatorio() {
