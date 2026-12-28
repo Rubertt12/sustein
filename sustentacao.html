@@ -2472,56 +2472,62 @@ table{max-width:100%;border-collapse:separate}
         conteudo.innerHTML = '<p>Carregando máquinas pendentes...</p>';
         document.getElementById('modalMaquinasPendentes')?.classList.add('active');
 
-        const base = await db.ativos.toArray();
-        const importados = await db.ativosImportados.toArray();
-        const identificadoresContabilizados = new Set();
-        const adicionarIdsContabilizados = item => {
-            const chaves = Object.keys(item || {});
-            [
-                item.placaVoke || item[localizarColunaImportacao(chaves, ['PLACA VOKE','PLACA']) || vokeKeys.placa],
-                item.serialVoke || item[localizarColunaImportacao(chaves, ['SERIAL VOKE','SERIAL']) || vokeKeys.serial],
-                item.maquinaPositivo || item.serialMaquina || item[localizarColunaImportacao(chaves, ['POSITIVO','NOME POSITIVO','PLACA POSITIVO','EQUIPAMENTO POSITIVO']) || 'Positivo'],
-                item.serial, item.sn, item.patrimonio
-            ].map(normalizarIdentificadorImportacao).filter(Boolean).forEach(id => identificadoresContabilizados.add(id));
-        };
-        trocasRealizadas
-            .filter(item => !item.retornadaEstoque)
-            .forEach(adicionarIdsContabilizados);
-        importados
-            .filter(item => !item.retornadaEstoque && !item.devolvidoEstoque)
-            .forEach(adicionarIdsContabilizados);
+        try {
+            const base = await db.ativos.toArray();
+            // Recarrega a mesma fonte usada pela KPI e pelo contador do relatório.
+            inventarioImportadoRelatorioCache = await db.ativosImportados.toArray();
+            const registrosConcluidos = obterRegistrosComputadoresRelatorio()
+                .filter(ehTrocaComputadorConcluidaRelatorio);
 
-        const pendentes = base.filter(ativo => {
-            const ids = identificadoresDoAtivoImportacao(ativo);
-            return !ids.some(id => identificadoresContabilizados.has(id));
-        });
+            // A lista é calculada por correspondência com a planilha-base:
+            // só uma troca concluída que identifique um ativo da base o retira dos pendentes.
+            const identificadoresConcluidos = new Set();
+            registrosConcluidos.forEach(item => {
+                const chaves = Object.keys(item || {});
+                [
+                    item.placaVoke || item[localizarColunaImportacao(chaves, ['PLACA VOKE','PLACA']) || vokeKeys.placa],
+                    item.serialVoke || item[localizarColunaImportacao(chaves, ['SERIAL VOKE','SERIAL']) || vokeKeys.serial],
+                    item.maquinaPositivo || item.serialMaquina || item[localizarColunaImportacao(chaves, ['POSITIVO','NOME POSITIVO','PLACA POSITIVO','EQUIPAMENTO POSITIVO']) || 'Positivo'],
+                    item.serial, item.sn, item.patrimonio
+                ].map(normalizarIdentificadorImportacao).filter(Boolean)
+                 .forEach(id => identificadoresConcluidos.add(id));
+            });
 
-        const escapar = valor => String(valor ?? '').replace(/[&<>"']/g, caractere => ({
-            '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'
-        }[caractere]));
-        const usuarioKey = vokeKeys.usuario;
-        const placaKey = vokeKeys.placa;
-        const serialKey = vokeKeys.serial;
-        if (!pendentes.length) {
-            conteudo.innerHTML = '<p class="text-secondary">Nenhuma máquina pendente foi encontrada na planilha-base.</p>';
-            return;
+            const pendentes = base.filter(ativo => {
+                const ids = identificadoresDoAtivoImportacao(ativo);
+                return !ids.some(id => identificadoresConcluidos.has(id));
+            });
+
+            const escapar = valor => String(valor ?? '').replace(/[&<>"']/g, caractere => ({
+                '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'
+            }[caractere]));
+            const usuarioKey = vokeKeys.usuario;
+            const placaKey = vokeKeys.placa;
+            const serialKey = vokeKeys.serial;
+            if (!pendentes.length) {
+                conteudo.innerHTML = '<p class="text-secondary">Nenhuma máquina pendente foi encontrada na planilha-base.</p>';
+                return;
+            }
+            conteudo.innerHTML = `
+                <div style="display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-bottom:12px;">
+                    <strong>${pendentes.length} máquina(s) pendente(s)</strong>
+                    <input id="filtroListaMaquinasPendentes" type="search" placeholder="Filtrar por usuário, placa ou serial" style="max-width:320px;" oninput="filtrarListaMaquinasPendentes()">
+                </div>
+                <div style="overflow:auto;">
+                    <table class="ms-table" id="tabelaMaquinasPendentes" style="width:100%;">
+                        <thead><tr><th>Usuário</th><th>Placa Voke</th><th>Serial Voke</th><th>Setor</th></tr></thead>
+                        <tbody>${pendentes.map(ativo => `<tr>
+                            <td>${escapar(ativo[usuarioKey] || ativo.usuario || ativo.colaborador || '—')}</td>
+                            <td>${escapar(ativo[placaKey] || ativo.placaVoke || '—')}</td>
+                            <td>${escapar(ativo[serialKey] || ativo.serialVoke || ativo.serial || ativo.sn || '—')}</td>
+                            <td>${escapar(ativo.Setor || ativo.setor || ativo.Departamento || '—')}</td>
+                        </tr>`).join('')}</tbody>
+                    </table>
+                </div>`;
+        } catch (erro) {
+            console.error('Erro ao calcular máquinas pendentes:', erro);
+            conteudo.innerHTML = '<p class="text-secondary">Não foi possível calcular as máquinas pendentes. Atualize a página e tente novamente.</p>';
         }
-        conteudo.innerHTML = `
-            <div style="display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-bottom:12px;">
-                <strong>${pendentes.length} máquina(s) pendente(s)</strong>
-                <input id="filtroListaMaquinasPendentes" type="search" placeholder="Filtrar por usuário, placa ou serial" style="max-width:320px;" oninput="filtrarListaMaquinasPendentes()">
-            </div>
-            <div style="overflow:auto;">
-                <table class="ms-table" id="tabelaMaquinasPendentes" style="width:100%;">
-                    <thead><tr><th>Usuário</th><th>Placa Voke</th><th>Serial Voke</th><th>Setor</th></tr></thead>
-                    <tbody>${pendentes.map(ativo => `<tr>
-                        <td>${escapar(ativo[usuarioKey] || ativo.usuario || ativo.colaborador || '—')}</td>
-                        <td>${escapar(ativo[placaKey] || ativo.placaVoke || '—')}</td>
-                        <td>${escapar(ativo[serialKey] || ativo.serialVoke || ativo.serial || ativo.sn || '—')}</td>
-                        <td>${escapar(ativo.Setor || ativo.setor || ativo.Departamento || '—')}</td>
-                    </tr>`).join('')}</tbody>
-                </table>
-            </div>`;
     }
 
     function filtrarListaMaquinasPendentes() {
