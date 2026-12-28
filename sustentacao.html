@@ -5958,11 +5958,16 @@ table{max-width:100%;border-collapse:separate}
 
     function aplicarEscolhasDuplicacoes() {
         if (!listaDuplicacoesPendente || !gruposDuplicacoesPendentes.length) return;
+        const tipoRemocao = reportTabAtual === 'monitores' ? 'monitores' : 'computadores';
         const indicesRemover = gruposDuplicacoesPendentes.map((grupo, indice) => {
             const escolha = document.querySelector('input[name="duplicacao-' + indice + '"]:checked');
             return escolha && escolha.value === 'duplicate' ? grupo.originalIndex : grupo.duplicateIndex;
         }).sort((a,b) => b-a);
-        indicesRemover.forEach(index => listaDuplicacoesPendente.splice(index, 1));
+        indicesRemover.forEach(index => {
+            const removido = listaDuplicacoesPendente[index];
+            if (removido) registrarRemocaoLocalDuplicacao(removido, tipoRemocao);
+            listaDuplicacoesPendente.splice(index, 1);
+        });
         salvarTudo();
         paginaAtual = 1;
         atualizarVisualizacaoRelatorio();
@@ -6512,6 +6517,49 @@ table{max-width:100%;border-collapse:separate}
         localStorage.setItem(EDICOES_LOCAIS_TROCAS_KEY, JSON.stringify(edicoes));
     }
 
+    // Registra exclusões feitas na revisão de duplicações para que a próxima
+    // leitura da planilha operacional não restaure as linhas removidas.
+    const REMOCOES_LOCAIS_DUPLICACOES_KEY = 'susteinRemocoesLocaisDuplicacoes_v1';
+
+    function assinaturaRegistroDuplicacao(registro) {
+        const normalizar = valor => String(valor ?? '').trim().replace(/\\s+/g, ' ').toUpperCase();
+        return JSON.stringify(Object.keys(registro || {}).sort().map(chave => [chave, normalizar(registro[chave])]));
+    }
+
+    function obterRemocoesLocaisDuplicacoes() {
+        try {
+            const dados = JSON.parse(localStorage.getItem(REMOCOES_LOCAIS_DUPLICACOES_KEY) || '[]');
+            return Array.isArray(dados) ? dados : [];
+        } catch (erro) {
+            console.warn('Não foi possível ler as remoções locais de duplicações:', erro);
+            return [];
+        }
+    }
+
+    function registrarRemocaoLocalDuplicacao(registro, tipo) {
+        const assinatura = assinaturaRegistroDuplicacao(registro);
+        const remocoes = obterRemocoesLocaisDuplicacoes();
+        const existente = remocoes.find(item => item.tipo === tipo && item.assinatura === assinatura);
+        if (existente) existente.quantidade = Number(existente.quantidade || 0) + 1;
+        else remocoes.push({ tipo, assinatura, quantidade: 1, removidoEm: new Date().toISOString() });
+        localStorage.setItem(REMOCOES_LOCAIS_DUPLICACOES_KEY, JSON.stringify(remocoes));
+    }
+
+    function aplicarRemocoesLocaisDuplicacoes(registros, tipo) {
+        const remocoes = obterRemocoesLocaisDuplicacoes();
+        const restantes = [...registros];
+        remocoes.filter(item => item.tipo === tipo).forEach(remocao => {
+            let quantidade = Number(remocao.quantidade || 0);
+            for (let i = restantes.length - 1; i >= 0 && quantidade > 0; i--) {
+                if (assinaturaRegistroDuplicacao(restantes[i]) === remocao.assinatura) {
+                    restantes.splice(i, 1);
+                    quantidade--;
+                }
+            }
+        });
+        return restantes;
+    }
+
     function reaplicarEdicoesLocaisTrocas(registrosDaPlanilha) {
         const registros = [...registrosDaPlanilha];
         obterEdicoesLocaisTrocas().forEach(edicao => {
@@ -6528,7 +6576,7 @@ table{max-width:100%;border-collapse:separate}
             if (indice >= 0) registros[indice] = { ...edicao.atualizado };
             else registros.push({ ...edicao.atualizado });
         });
-        return registros;
+        return aplicarRemocoesLocaisDuplicacoes(registros, 'computadores');
     }
 
     async function processOperationalFileContent(fileHandle) {
@@ -6739,7 +6787,7 @@ table{max-width:100%;border-collapse:separate}
             if (abaFila) filaAgendamento = tempFilaAgendamento;
             // else: filaAgendamento mantém o valor carregado do localStorage
 
-            if (abaMonitores) trocasMonitores = tempTrocasMonitores;
+            if (abaMonitores) trocasMonitores = aplicarRemocoesLocaisDuplicacoes(tempTrocasMonitores, 'monitores');
             // else: trocasMonitores mantém o valor carregado do localStorage
 
             if (abaFilaMonitores) filaAgendamentoMonitores = tempFilaAgendamentoMonitores;
