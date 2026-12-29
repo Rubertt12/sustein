@@ -2083,7 +2083,7 @@ table{max-width:100%;border-collapse:separate}
         ...savedDashboardSettings
     };
     // O projeto de máquinas tem quantidade fixa e não deve herdar metas antigas.
-    dashboardSettings.deliveryProjectTarget = 230;
+    dashboardSettings.deliveryProjectTarget = 212;
     // These will be initialized in DOMContentLoaded or have default values
     let dockPosition = localStorage.getItem('dockPosition') || 'left'; // Initialized here
     let sideDockMode = localStorage.getItem('sideDockMode') || 'traditional'; // Initialized here
@@ -2916,7 +2916,9 @@ table{max-width:100%;border-collapse:separate}
         const registrosRelatorioTrocas = obterRegistrosComputadoresRelatorio();
         const entregasSemTroca = registrosRelatorioTrocas.filter(ehEntregaSemTrocaRelatorio).length;
         const deliveredMachines = registrosRelatorioTrocas.filter(ehTrocaComputadorConcluidaRelatorio).length;
-        const projectTarget = baseProjetoMaquinas.length;
+        // Meta fixa do projeto: não depende da planilha carregada/importada.
+        // A planilha pode variar; o universo oficial do projeto permanece em 212 máquinas.
+        const projectTarget = 212;
         const remainingMachines = Math.max(projectTarget - deliveredMachines, 0);
 
         document.getElementById('kpi-delivery-only').innerText = entregasSemTroca;
