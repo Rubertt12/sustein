@@ -2916,10 +2916,26 @@ table{max-width:100%;border-collapse:separate}
         const registrosRelatorioTrocas = obterRegistrosComputadoresRelatorio();
         const entregasSemTroca = registrosRelatorioTrocas.filter(ehEntregaSemTrocaRelatorio).length;
         const deliveredMachines = registrosRelatorioTrocas.filter(ehTrocaComputadorConcluidaRelatorio).length;
-        // Meta fixa do projeto: não depende da planilha carregada/importada.
-        // A planilha pode variar; o universo oficial do projeto permanece em 212 máquinas.
-        const projectTarget = 212;
-        const remainingMachines = Math.max(projectTarget - deliveredMachines, 0);
+        // O total exibido acompanha a quantidade de máquinas do arquivo-base atual.
+        const projectTarget = baseProjetoMaquinas.length;
+        // Pendentes seguem a mesma regra do filtro "Disponíveis" do controle de inventário:
+        // não estão trocadas e não estão na fila de agendamento. Assim, lotes novos
+        // continuam aparecendo como pendentes mesmo quando as trocas históricas
+        // ultrapassam a quantidade do arquivo-base atual.
+        const ativosDisponiveisParaTroca = ativosBaseProjeto.filter(ativo => {
+            const placa = String(ativo?.[vokeKeys.placa] || '').trim().toUpperCase();
+            const serial = String(ativo?.[vokeKeys.serial] || '').trim().toUpperCase();
+            const isExchanged = trocasRealizadas.some(t =>
+                (t.placaVoke && String(t.placaVoke).trim().toUpperCase() === placa && placa !== '' && placa !== 'S/N') ||
+                (t.serialVoke && String(t.serialVoke).trim().toUpperCase() === serial && serial !== '' && serial !== 'S/N')
+            );
+            const isInQueue = filaAgendamento.some(q =>
+                (q?.[vokeKeys.placa] && String(q[vokeKeys.placa]).trim().toUpperCase() === placa && placa !== '' && placa !== 'S/N') ||
+                (q?.[vokeKeys.serial] && String(q[vokeKeys.serial]).trim().toUpperCase() === serial && serial !== '' && serial !== 'S/N')
+            );
+            return !isExchanged && !isInQueue;
+        });
+        const remainingMachines = ativosDisponiveisParaTroca.length;
 
         document.getElementById('kpi-delivery-only').innerText = entregasSemTroca;
         document.getElementById('kpi-delivered-project').innerText = deliveredMachines;
