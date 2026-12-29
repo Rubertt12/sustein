@@ -2491,9 +2491,16 @@ table{max-width:100%;border-collapse:separate}
         document.getElementById('modalMaquinasPendentes')?.classList.add('active');
 
         try {
-            const base = await db.ativos.toArray();
-            // Recarrega a mesma fonte usada pela KPI e pelo contador do relatório.
+            const ativosBasePendentes = await db.ativos.toArray();
+            // A lista pendente usa o mesmo universo combinado do KPI.
             inventarioImportadoRelatorioCache = await db.ativosImportados.toArray();
+            const mapaBasePendentes = new Map();
+            [...ativosBasePendentes, ...inventarioImportadoRelatorioCache].forEach((ativo, indice) => {
+                const ids = identificadoresDoAtivoImportacao(ativo).sort();
+                const chave = ids.length ? ids.join('|') : String(ativo?.id ?? ativo?.uuid ?? JSON.stringify(ativo) ?? indice);
+                if (!mapaBasePendentes.has(chave)) mapaBasePendentes.set(chave, ativo);
+            });
+            const base = [...mapaBasePendentes.values()];
             const registrosConcluidos = obterRegistrosComputadoresRelatorio()
                 .filter(ehTrocaComputadorConcluidaRelatorio);
 
@@ -2894,8 +2901,18 @@ table{max-width:100%;border-collapse:separate}
         // Usar exatamente a mesma fonte do contador do relatório.
         // O cache do inventário importado precisa ser atualizado aqui: o dashboard
         // pode ser aberto antes da aba de relatório carregar esse cache.
-        const baseProjetoMaquinas = await db.ativos.toArray();
+        const ativosBaseProjeto = await db.ativos.toArray();
         inventarioImportadoRelatorioCache = await db.ativosImportados.toArray();
+        // O universo do projeto inclui a planilha-base e o inventário importado.
+        // Unifica os dois conjuntos por placa/serial/identificador Positivo para
+        // evitar que o mesmo equipamento seja contado duas vezes.
+        const mapaAtivosProjeto = new Map();
+        [...ativosBaseProjeto, ...inventarioImportadoRelatorioCache].forEach((ativo, indice) => {
+            const ids = identificadoresDoAtivoImportacao(ativo).sort();
+            const chave = ids.length ? ids.join('|') : String(ativo?.id ?? ativo?.uuid ?? JSON.stringify(ativo) ?? indice);
+            if (!mapaAtivosProjeto.has(chave)) mapaAtivosProjeto.set(chave, ativo);
+        });
+        const baseProjetoMaquinas = [...mapaAtivosProjeto.values()];
         const registrosRelatorioTrocas = obterRegistrosComputadoresRelatorio();
         const entregasSemTroca = registrosRelatorioTrocas.filter(ehEntregaSemTrocaRelatorio).length;
         const deliveredMachines = registrosRelatorioTrocas.filter(ehTrocaComputadorConcluidaRelatorio).length;
